@@ -265,7 +265,7 @@ function detail(t){
  body.append(card(t,false));
  if(t.status)body.append(el('p',t.status,'muted'));
  const tools=el('div',null,'editor-actions');
- tools.append(button('編輯票根',()=>editor('',t,t)),button('匯出／分享',()=>poster([t],'')),button('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
+ tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('匯出／分享',()=>poster([t],'')),button('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
  body.append(tools);
  if(t.trip)body.append(button('查看旅程 · '+t.trip,()=>journeys(t.trip)));
  const note=el('textarea');note.setAttribute('aria-label','旅途筆記');note.value=t.note||'';
@@ -314,8 +314,18 @@ function settings(){
  appSettings(body);
  cloudSettings(body);
 }
+const trashRetention=30*86400000;
+const trashRemaining=(ticket,now=Date.now())=>Date.parse(ticket.deletedAt)+trashRetention-now;
+function duplicateTicket(ticket){
+ const {id,deletedAt,transactionId,note,attachments,...draft}=ticket;
+ editor('',draft,null,'duplicate:'+id);
+}
 function ticketTrashChange(id,deleting){
  const latest=read('album-preview-tickets',tickets);
+ const ticket=latest.find(t=>t.id===id);
+ if(!ticket)return;
+ if(!deleting&&(!ticket.deletedAt||!(trashRemaining(ticket)>0))){tickets=latest;trashSettings();return}
+ if(deleting&&ticket.deletedAt)return;
  const next=latest.map(t=>t.id===id?{...t,deletedAt:deleting?new Date().toISOString():null}:t);
  try{localStorage.setItem('album-preview-tickets',JSON.stringify(next))}
  catch{
@@ -329,11 +339,13 @@ function ticketTrashChange(id,deleting){
 }
 function trashSettings(){
  const body=open('垃圾桶');
- const list=tickets.filter(t=>t.deletedAt).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
+ const now=Date.now();
+ body.append(el('p','票根移到垃圾桶後，可在 30 天內還原。','muted'));
+ const list=tickets.filter(t=>t.deletedAt&&trashRemaining(t,now)>0).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
  if(!list.length){body.append(el('p','垃圾桶是空的。'));return}
  for(const ticket of list){
   const row=el('div');
-  row.append(el('p',ticket.date+' · '+ticketTitle(ticket)),button('還原票根',()=>ticketTrashChange(ticket.id,false)));
+  row.append(el('p',ticket.date+' · '+ticketTitle(ticket)+' · 剩餘 '+Math.ceil(trashRemaining(ticket,now)/86400000)+' 天'),button('還原票根',()=>ticketTrashChange(ticket.id,false)));
   body.append(row);
  }
 }
@@ -756,7 +768,7 @@ function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null)
  attachStationLookup({inputs,labels,form,refresh,locationState});
 }
 $('settingsBtn').onclick=settings;$('journeyBtn').onclick=()=>journeys();$('addBtn').onclick=add;
-$('albumNav').append(button('Review',pendingPlaces));
+$('albumNav').append(button('Review',pendingPlaces),button('Trash',trashSettings));
 $('syncIndicator').onclick=settings;
 $('calendarBtn').onclick=()=>navigateView('calendar');
 $('calendarBack').onclick=event=>{
