@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#15141b">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>旅途票簿｜介面原型</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,"Microsoft JhengHei",sans-serif;color:#242e29;background:#eee9df;--green:#21483c}
+*{box-sizing:border-box}body{margin:0}header{background:var(--green);color:#fff;padding:24px max(6vw,20px)}header div{max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}header strong{font-family:serif;font-size:26px}main{max-width:1140px;margin:auto;padding:42px 22px}h1,h2,h3{font-family:serif;margin:0}h1{font-size:clamp(38px,7vw,76px);letter-spacing:.05em}p{line-height:1.65}button,select,input,textarea{font:inherit}button{cursor:pointer;padding:.65em 1em;border:1px solid #6d7e72;border-radius:7px;background:#fffdf5;color:var(--green)}button:hover{background:#e1ece2}button:focus-visible{outline:3px solid #c87940;outline-offset:3px}.bar{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}.bar [aria-pressed=true]{background:var(--green);color:white}.region{margin:27px 0 38px}.region h2{font-size:23px;margin-bottom:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}.ticket{--ink:#365945;display:block;position:relative;text-align:left;padding:0;color:var(--ink);background:#faf2db;border:1px solid #b9ae91;border-radius:10px;overflow:hidden;box-shadow:0 4px 8px #30271918}.ticket:hover{background:#fff9e9}.ticket[data-kind=高鐵]{--ink:#8d3617;background:#fff7ec}.ticket[data-kind=捷運]{--ink:#175a70;background:#eef8fb}.ticket[data-kind=飛機]{--ink:#344a83;background:#f5f5fb}.ticket[data-kind=其他]{--ink:#593e6d;background:#faf1fb}.ticket-head,.ticket-foot{display:flex;justify-content:space-between;gap:12px;padding:9px 15px;font-size:13px}.ticket-head{border-bottom:3px double currentColor;font-weight:800;letter-spacing:.08em}.ticket-route{padding:19px 15px;font:700 24px serif;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ticket-route i{font:400 17px system-ui}.ticket-foot{border-top:1px dashed #8a877d;align-items:center}.flight-code{letter-spacing:.07em}.muted{color:#59655b}.stamp{font-size:12px}.empty{border:1px dashed #8b9488;padding:15px;border-radius:8px}dialog{border:1px solid #a8a396;background:#fffdf6;color:inherit;padding:24px;width:min(530px,calc(100% - 28px));max-height:85vh;border-radius:12px}dialog::backdrop{background:#10231e8c}dialog form{margin-top:18px}label{display:block;margin:13px 0}input,select,textarea{max-width:100%;padding:7px}textarea{width:100%;min-height:75px}.primary{background:var(--green);color:#fff}.primary:hover{background:#315f50}.actions{display:flex;gap:8px;flex-wrap:wrap}.media img,.media video{display:block;width:min(100%,360px);margin-top:10px}.timeline{padding-left:22px}.timeline li{margin-bottom:9px}.hero{border-bottom:1px solid #a9a796;padding-bottom:9px}
+.bar label{margin:0;display:grid;gap:4px}.bar select{min-width:145px;background:#fffdf5;border:1px solid #829687;border-radius:6px}.region h3{margin:20px 0 10px;font-size:16px}
+.ticket{border-radius:4px;min-height:128px}.ticket[data-kind=台鐵]{--ink:#244a57;border-color:#8aa6a7;background:repeating-linear-gradient(132deg,#dceceb 0 5px,#e2efed 5px 10px)}.ticket[data-kind=台鐵] .ticket-route{justify-content:center}.ticket[data-kind=台鐵] .ticket-foot{border-top:1px solid #7b9494}
+.ticket[data-kind=高鐵]{background:#fffbf3;border-color:#c58766}.ticket[data-kind=高鐵] .ticket-head{background:#ad421c;color:white;border:0}.ticket[data-kind=高鐵] .ticket-foot{border-top:2px solid #ad421c}.ticket[data-kind=高鐵] .ticket-route{justify-content:space-between}
+.ticket[data-kind=捷運]{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center}.token{grid-row:1/4;margin-left:10px;width:52px;aspect-ratio:1;display:grid;place-items:center;border:3px double #b0cde2;border-radius:50%;background:#174470;color:white;font-size:12px;font-weight:bold}.ticket[data-kind=捷運] .ticket-head,.ticket[data-kind=捷運] .ticket-foot{border:0}.ticket[data-kind=捷運] .ticket-route{font-size:20px;padding-block:7px}
+.ticket[data-kind=飛機]{display:grid;grid-template-columns:minmax(0,1fr) 72px;background:#f8faf4;--ink:#284d39}.ticket[data-kind=飛機] .ticket-head{grid-column:1/-1;background:#27513e;color:white;border:0}.ticket[data-kind=飛機] .ticket-route{font:800 20px system-ui;padding-block:14px}.ticket[data-kind=飛機] .ticket-foot{border-top:0;grid-column:1}.boarding-stub{grid-area:2/2/4/3;border-left:1px dashed #6d8474;display:grid;place-items:center;background:#edf2e8;font:700 12px system-ui;text-align:center}
+.ticket[data-kind=其他] .ticket-head{border-bottom:1px dashed #927da0}.batch{max-height:38vh;overflow:auto}.batch label{border-bottom:1px solid #e1dfd5;padding-bottom:8px}
+:root{color-scheme:dark;background:#15141b;color:#f5f0fa;--green:#302244}body{min-height:100vh;background:radial-gradient(ellipse at 80% 0,#39294c 0,transparent 37rem),#15141b}header{background:#1b1822e8;border-bottom:1px solid #3b3148;padding-block:15px}header strong{font:750 20px system-ui;letter-spacing:.06em}
+main{padding-top:30px}.hero{border-bottom:1px solid #473a55;padding-bottom:20px}.hero h1{font:800 clamp(32px,6vw,52px) system-ui;letter-spacing:.035em}.hero-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.hero .primary{margin-block:0}.search{display:block;width:100%;max-width:420px;margin-top:20px;padding:12px 16px;border-radius:12px;border:1px solid #534563;background:#23202c;color:#fff}.search::placeholder{color:#c8bbd5}
+button{background:#25212e;color:#eee4fa;border-color:#534563}button:hover{background:#382d48}button.primary{background:#d9b9ff;color:#211332;border-color:#d9b9ff;font-weight:750}button.primary:hover{background:#e6ceff}.bar{margin:15px 0 0}.bar select{background:#25212e;color:#faf5ff;border:1px solid #574763}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips button{border-radius:999px;padding:.45em .85em;font-size:14px}.chips [aria-pressed=true]{background:#d9b9ff;color:#211332;border-color:#d9b9ff;font-weight:700}
+.region h2{font:750 22px system-ui}.region h3{color:#d8c9e8;font:650 15px system-ui}.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:14px}.ticket{color:var(--ink);isolation:isolate;overflow:visible;box-shadow:0 6px 13px #0004;transition:transform .15s ease,filter .15s ease}.ticket:hover{transform:translateY(-2px);filter:brightness(1.05)}.ticket:focus-visible{outline-offset:5px}.ticket[data-kind=台鐵]{background:repeating-linear-gradient(132deg,#dceceb 0 5px,#e2efed 5px 10px)}.ticket[data-kind=高鐵] .ticket-head,.ticket[data-kind=飛機] .ticket-head{border-radius:3px 3px 0 0}
+.ticket[data-kind=台鐵]::after,.ticket[data-kind=高鐵]::after,.ticket[data-kind=飛機]::after,.ticket[data-kind=其他]::after{content:'';position:absolute;pointer-events:none;left:-2px;right:-2px;bottom:27px;height:12px;background:radial-gradient(circle at left center,#19161f 0 5px,transparent 5.5px),radial-gradient(circle at right center,#19161f 0 5px,transparent 5.5px)}.ticket[data-kind=飛機]::after{left:auto;right:64px;top:auto;bottom:-6px;width:12px;background:#19161f;border-radius:50%}
+dialog{color-scheme:light;color:#24212b;background:#faf7fc;border-color:#bbadcc}dialog button,dialog select,dialog input,dialog textarea{color:#302244;background:#fff;border:1px solid #a499ae;border-radius:7px}dialog button:hover{background:#f0e7fa}dialog .primary{background:#d9b9ff}dialog .ticket{width:100%;margin-top:16px}.empty{color:#e5daee;border-color:#655475}
+@media(max-width:480px){header{padding-inline:14px}header strong{font-size:16px}header .actions{gap:5px}header button{font-size:13px;padding:.45em .6em}main{padding:22px 15px}.bar select{min-width:125px}}
+@media(prefers-reduced-motion:reduce){.ticket{transition:none}}
+.ticket[data-custom=true]{background:var(--paper);color:var(--print);border-color:var(--print)}.ticket[data-custom=true] .ticket-head{background:none;color:inherit;border-bottom:1px solid currentColor}.ticket-cover{width:100%;height:105px;object-fit:cover;grid-column:1/-1;border-radius:3px 3px 0 0}.ticket:has(.ticket-cover){display:flex;flex-direction:column}.ticket:has(.ticket-cover) .ticket-head,.ticket:has(.ticket-cover) .ticket-route,.ticket:has(.ticket-cover) .ticket-foot{width:100%}.ticket:has(.ticket-cover) .token{display:none}.ticket-caption{display:block;padding:0 15px 10px;font-size:12px;grid-column:1/-1}.poster-preview{display:block;width:100%;margin:12px 0}.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin:12px 0}.month-grid button{padding:8px 0}.month-grid [aria-pressed=true]{background:#d9b9ff}.month-grid :disabled{opacity:.45}.calendar-tickets{display:grid;gap:8px}.editor-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(min-width:650px){.grid[data-cols="1"]{grid-template-columns:1fr}.grid[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}.grid[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}.grid[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.calendar-page{max-width:1420px}.calendar-page h1{font:800 clamp(26px,5vw,48px) system-ui}.calendar-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:16px 0}.calendar-toolbar label{display:grid;gap:4px;margin:0}.calendar-toolbar select{background:#25212e;color:#faf5ff;border:1px solid #574763;border-radius:6px}.calendar-scroll{overflow-x:auto;padding-bottom:8px}.calendar-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:680px;gap:6px}.calendar-weekday{text-align:center;color:#d8c9e8;padding:6px}.calendar-day{min-height:118px;min-width:0;padding:7px;display:grid;align-content:start;gap:6px;border:1px solid #483b56;border-radius:8px;background:#24202d}.calendar-day[aria-hidden=true]{background:transparent;border-color:transparent}.calendar-day-number{color:#eee4fa;font-weight:750;font-variant-numeric:tabular-nums}.calendar-back{color:#e5cbff}
+[hidden]{display:none!important}
+body{background:var(--album-background,radial-gradient(ellipse at 80% 0,#39294c 0,transparent 37rem),#15141b)}body[data-light-background=true] main{color:#21192c}body[data-light-background=true] .region h3,body[data-light-background=true] .empty,body[data-light-background=true] .calendar-weekday{color:#38274a}.ticket-editor [hidden]{display:none!important}.ticket-editor label input,.ticket-editor label select{margin-inline-start:5px}.ticket-editor details{margin:14px 0}.ticket-editor summary{cursor:pointer;font-weight:650}.editor-section{margin-top:12px}
+.palette{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.swatch{display:inline-flex;align-items:center;gap:6px;font-size:13px}.swatch-dot{inline-size:15px;block-size:15px;flex:none;border:1px solid #887a94;border-radius:50%;background:var(--swatch)}.swatch[aria-pressed=true]{outline:2px solid #78479d;outline-offset:1px}.palette-custom{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.palette-custom label{margin:0}.palette-custom input{vertical-align:middle;padding:1px;width:42px;height:30px}
+.calendar-preview{position:relative;display:block;width:100%;min-width:0;height:64px;padding:0;overflow:hidden;border:0;background:transparent;text-align:left}.calendar-preview:hover{background:#322944}.calendar-preview:focus-visible{outline-offset:1px}.calendar-preview .ticket{position:absolute;top:50%;left:50%;width:228px;min-height:0;margin:0;transform:translate(-50%,-50%) scale(.35);transform-origin:center;box-shadow:none;pointer-events:none;overflow:visible}.calendar-preview .ticket::after,.calendar-preview .token,.calendar-preview .boarding-stub{display:none}.calendar-preview .ticket[data-kind]{display:block}.calendar-preview .ticket-head,.calendar-preview .ticket-foot{padding:5px 9px;gap:6px;overflow-wrap:anywhere;font-size:12px}.calendar-preview .ticket-head>span,.calendar-preview .ticket-foot>span{min-width:0}.calendar-preview .ticket-route{display:block;padding:7px 9px;font:750 20px/1.2 system-ui;overflow-wrap:anywhere}.calendar-preview .ticket-route i{margin-inline:5px}.calendar-preview .ticket-cover{display:block;height:35px}.calendar-preview .ticket-caption{overflow-wrap:anywhere}
+.calendar-preview .boarding-stub{display:block;padding:4px 9px;border-left:0;border-top:1px dashed currentColor;text-align:left;overflow-wrap:anywhere}
+.calendar-board{grid-template-rows:auto;grid-auto-rows:137px;align-items:stretch}
+.calendar-day{height:137px;min-height:137px;max-height:137px;grid-template-rows:20px minmax(0,1fr);align-content:stretch}
+.calendar-day-heading{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.calendar-day-count{color:#d8c9e8;font-size:11px;white-space:nowrap}
+.calendar-wallet{min-height:0;overflow:auto;scrollbar-width:thin;padding:2px 2px 4px;isolation:isolate}
+.calendar-wallet .calendar-preview{height:64px;border:1px solid #685877;border-radius:6px;background:#30263b;box-shadow:0 2px 5px #120d1799}
+.calendar-wallet .calendar-preview+.calendar-preview{margin-top:-47px}
+.calendar-wallet .calendar-preview:hover{border-color:#d9b9ff}
+.calendar-wallet .calendar-preview:focus-visible{z-index:1;outline-offset:-2px}
+.calendar-wallet .calendar-preview .ticket{top:2px;transform-origin:top center;transform:translateX(-50%) scale(.35)}
+.calendar-day{border:0;border-radius:0;background:none;text-align:left}
+.calendar-day:hover,.calendar-day:focus-visible{background:#302840}
+.calendar-wallet{overflow:hidden;scrollbar-width:none;padding:2px 0 0;pointer-events:none}
+.calendar-wallet .calendar-preview+.calendar-preview{margin-top:-49px}
+.calendar-wallet .calendar-preview{border:0;border-radius:4px;box-shadow:0 -1px 2px #0003;background:#e9dfee}
+.calendar-wallet .calendar-preview[data-kind=台鐵]{background:#dceceb}
+.calendar-wallet .calendar-preview[data-kind=高鐵]{background:#fff0df}
+.calendar-wallet .calendar-preview[data-kind=捷運]{background:#e6f1f9}
+.calendar-wallet .calendar-preview[data-kind=飛機]{background:#e9f0e6}
+.calendar-wallet .calendar-preview .ticket{border:0}
+.calendar-day-list{display:grid;gap:12px;margin-top:14px}
+.calendar-day-list .ticket{margin:0}
+body[data-light-background=true] .calendar-day:hover,body[data-light-background=true] .calendar-day:focus-visible{background:#23133214}
+body[data-light-background=true] :is(.calendar-day-number,.calendar-day-count){color:#38274a}
+body[data-custom-theme=true]{--theme-base:var(--album-background);--theme-ink:#fff;--theme-surface:color-mix(in srgb,var(--theme-base),#fff 12%);--theme-hover:color-mix(in srgb,var(--theme-base),#fff 20%);--theme-border:color-mix(in srgb,var(--theme-base),#fff 45%);--theme-accent:color-mix(in srgb,var(--theme-base),#fff 76%);--theme-accent-ink:#18141c;--theme-muted:color-mix(in srgb,var(--theme-base),#fff 78%);--theme-dialog:color-mix(in srgb,var(--theme-base),#fff 91%);--theme-dialog-ink:#201b23;color:var(--theme-ink)}
+body[data-custom-theme=true][data-light-background=true]{--theme-ink:#17141b;--theme-surface:color-mix(in srgb,var(--theme-base),#fff 27%);--theme-hover:color-mix(in srgb,var(--theme-base),#17141b 11%);--theme-border:color-mix(in srgb,var(--theme-base),#17141b 38%);--theme-accent:color-mix(in srgb,var(--theme-base),#17141b 76%);--theme-accent-ink:#fff;--theme-muted:color-mix(in srgb,var(--theme-base),#17141b 82%);--theme-dialog:color-mix(in srgb,var(--theme-base),#fff 48%)}
+body[data-custom-theme=true] main{color:var(--theme-ink)}
+body[data-custom-theme=true] header{background:var(--theme-surface);border-color:var(--theme-border);color:var(--theme-ink)}
+body[data-custom-theme=true] :is(.hero,.empty){border-color:var(--theme-border)}
+body[data-custom-theme=true] :is(header button,main button:not(:where(.ticket,.calendar-day)),.search,.bar select,.calendar-toolbar select){background:var(--theme-surface);color:var(--theme-ink);border-color:var(--theme-border)}
+body[data-custom-theme=true] :is(header button,main button:not(:where(.ticket,.calendar-day))):hover{background:var(--theme-hover)}
+body[data-custom-theme=true] main :is(button.primary,.chips button[aria-pressed=true]){background:var(--theme-accent);color:var(--theme-accent-ink);border-color:var(--theme-accent)}
+body[data-custom-theme=true] :is(.region h3,.empty,.calendar-weekday,.calendar-day-number,.calendar-day-count,.calendar-back),body[data-custom-theme=true] .search::placeholder{color:var(--theme-muted)}
+body[data-custom-theme=true] .calendar-day{background:transparent;color:var(--theme-ink)}
+body[data-custom-theme=true] .calendar-day:is(:hover,:focus-visible){background:var(--theme-hover)}
+body[data-custom-theme=true] dialog{background:var(--theme-dialog);color:var(--theme-dialog-ink);border-color:var(--theme-border)}
+body[data-custom-theme=true] dialog :is(button:not(.ticket),select,input,textarea){background:color-mix(in srgb,var(--theme-dialog),#fff 42%);color:var(--theme-dialog-ink);border-color:var(--theme-border)}
+body[data-custom-theme=true] dialog button:not(.ticket):hover{background:color-mix(in srgb,var(--theme-dialog),var(--theme-base) 13%)}
+body[data-custom-theme=true] dialog button.primary{background:var(--theme-accent);color:var(--theme-accent-ink);border-color:var(--theme-accent)}
+.calendar-scroll{touch-action:pan-y}.calendar-scroll.is-swiping{cursor:grabbing;user-select:none}
+body[data-custom-theme=true][data-light-background=false]{--theme-surface:color-mix(in srgb,var(--theme-base),#000 14%);--theme-hover:color-mix(in srgb,var(--theme-base),#000 25%);--theme-muted:color-mix(in srgb,var(--theme-base),#fff 94%)}
+body[data-custom-theme=true][data-light-background=true]{color-scheme:light}
+@media(max-width:700px){.calendar-board{min-width:0;gap:3px}.calendar-day{padding-inline:2px}.calendar-day-count{font-size:9px}.calendar-day-heading{gap:1px}.calendar-day-number{font-size:13px}}
+.calendar-page{padding-top:24px}
+.calendar-header{display:flex;align-items:end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:22px}
+.calendar-page h1{font-size:clamp(27px,5vw,43px);font-variant-numeric:tabular-nums;line-height:1.16}
+.calendar-toolbar{gap:10px;margin:0;align-items:center}
+.calendar-toolbar>button{border-radius:9px;font-size:13px;font-weight:700}
+.calendar-navigation{display:flex;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--theme-border,#514261);border-radius:10px}
+.calendar-navigation button,.calendar-navigation select{border:0;border-radius:6px}
+.calendar-navigation button{min-width:32px;font-size:22px;line-height:1;padding:2px 8px}
+.calendar-navigation select{font-size:13px;font-variant-numeric:tabular-nums;padding:5px 7px}
+.calendar-weekday{padding:7px 4px 11px;border-bottom:1px solid var(--theme-border,#534563);font-size:13px;font-weight:750}
+.calendar-day{box-shadow:inset 0 1px color-mix(in srgb,currentColor 12%,transparent);padding-inline:6px}
+.calendar-day[aria-hidden=true]{box-shadow:none}
+.calendar-day[data-filled=false] .calendar-day-number{opacity:.64}
+.calendar-day[data-weekend=true] .calendar-day-number,.calendar-weekday[data-weekend=true]{font-weight:850;color:var(--theme-muted,#e8c1ff)}
+.calendar-day-count{font-variant-numeric:tabular-nums}
+.calendar-back{display:inline-block;line-height:1;text-decoration:none;padding:8px 11px;border-radius:8px;border:1px solid var(--theme-border,#514261);font-size:13px}
+.calendar-back:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:480px){
+ .calendar-day{padding-inline:2px}.calendar-day-heading{align-items:start}.calendar-day-count{white-space:normal;line-height:1.1}
+ .calendar-header{margin-bottom:12px}.calendar-toolbar{justify-content:space-between;width:100%}
+ .calendar-navigation button{min-width:28px;padding-inline:6px}.calendar-navigation select{max-width:104px}
+}
+.site-header{padding:17px clamp(16px,4vw,48px);position:sticky;top:0;z-index:3;backdrop-filter:blur(14px)}
+.site-header div{max-width:1100px}.site-brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font:800 20px system-ui;letter-spacing:-.035em}.site-brand img{width:30px;height:30px;border-radius:8px}
+.site-header nav{justify-content:flex-end}.site-header button{font-size:13px;font-weight:650;border-radius:8px;padding:7px 10px}
+.hero{padding:10px 0 24px}.hero h1{font-size:clamp(31px,6vw,58px);letter-spacing:-.05em;line-height:1.1}.hero .primary{border-radius:10px}.hero .search{max-width:510px}
+.region{margin:26px 0 40px}.grid{gap:17px}.ticket:not(.calendar-preview .ticket){border-radius:6px}.editor-actions{margin-block:10px}.editor-actions button{border-radius:8px}
+@media(max-width:560px){.site-header{padding:11px 14px}.site-header div{flex-wrap:wrap;gap:8px}.site-header button{font-size:12px;padding:5px 7px}.site-brand{font-size:16px}.site-brand img{width:24px;height:24px}.hero{padding-top:0}.hero .primary{font-size:13px}}
+.place-lookup{font-size:13px;margin:-4px 0 13px}.place-lookup p{margin:4px 0;line-height:1.5}.place-lookup p:empty,.place-choices:empty{display:none}.place-choices{display:grid;gap:6px;margin-top:6px}.place-choices button{text-align:left;padding:8px 10px;font-size:13px}.place-attribution{font-size:12px;color:#665a70;line-height:1.5}.place-attribution a{color:inherit;text-decoration:underline;margin-inline-start:5px}.ticket-editor>label{display:grid;gap:5px}.ticket-editor>label>input,.ticket-editor>label>select{width:100%;margin:0;min-height:36px}.ticket-editor input[readonly]{background:#ece8ee}.site-header .sync-indicator{font-size:11px;white-space:nowrap;border-style:dashed;opacity:.9}.site-header .sync-indicator[data-state=error]{font-weight:800;border-style:solid}.site-header .sync-indicator[data-state=pending]{font-weight:750}
+.calendar-wallet{--wallet-height:clamp(26px,7.3vw,64px);--wallet-peek:clamp(7px,1.8vw,15px)}
+.calendar-wallet .calendar-preview{height:var(--wallet-height)}
+.calendar-wallet .calendar-preview+.calendar-preview{margin-top:calc(var(--wallet-peek) - var(--wallet-height))}
+</style>
+<header class="site-header"><div><strong class="site-brand" lang="en"><img src="./icon-192.png" alt="">Ticket Album</strong><nav class="actions" id="albumNav" lang="en"><button id="journeyBtn">Trips</button><button id="calendarBtn">Calendar</button><button id="posterBtn">Poster</button><button id="settingsBtn">Settings</button></nav><a class="calendar-back" id="calendarBack" href="./index.html" lang="en" hidden>Back to Album</a><button id="syncIndicator" class="sync-indicator" title="查看帳號與同步狀態">On device</button></div></header>
+<main id="albumMain">
+ <section class="hero"><div class="hero-top" lang="en"><h1>My Tickets</h1><button class="primary" id="addBtn">＋ Add Ticket</button></div><input type="search" class="search" id="ticketSearch" lang="en" aria-label="Search tickets" placeholder="Search stations, routes, or trips"><div class="chips" id="types" aria-label="交通工具"></div><div class="bar" id="regions" aria-label="地區"></div></section>
+ <div id="album"></div>
+</main>
+<main class="calendar-page" id="calendarMain" hidden></main>
+<dialog id="panel" aria-labelledby="panelTitle"><h2 id="panelTitle"></h2><div id="body"></div><form method="dialog"><button>關閉</button></form></dialog>
+<script src="import.js"></script>
+<script src="places.js"></script>
+<script src="creative.js"></script>
+<script src="pwa.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script><script src="sync-config.js"></script>
+<script src="sync.js"></script>
+<script>
+const seed=[
+ {id:1,kind:'台鐵',date:'2026-11-12',from:'屏東',to:'斗六',origin:'屏東',destination:'雲林',code:'168 次',amount:'',trip:'南部小旅行',note:'把這張車票收進票簿。'},
+ {id:2,kind:'高鐵',date:'2026-11-11',from:'台北',to:'左營',origin:'臺北',destination:'高雄',code:'0613 車次',amount:'1490',trip:'南部小旅行'},
+ {id:3,kind:'捷運',date:'2026-11-11',from:'左營',to:'美麗島',origin:'高雄',destination:'高雄',code:'悠遊付明細',amount:'30',trip:'南部小旅行'},
+ {id:4,kind:'飛機',date:'2026-10-23',from:'TPE 桃園',to:'KIX 關西',origin:'桃園',destination:'日本',code:'BR 132',amount:'',trip:'關西旅行'},
+ {id:5,kind:'其他',date:'2026-10-24',from:'大阪',to:'神戶',origin:'日本',destination:'日本',code:'渡輪',amount:'',trip:'關西旅行'}
+];
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+const button=(text,action)=>{const b=el('button',text);b.type='button';b.onclick=action;return b};
+const kinds=collectionKinds;
+const cleanTransportName=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').slice(0,32);
+const customTransportNames=()=>[...new Set([...read('album-custom-transports',[]),...tickets.filter(t=>t.kind==='其他').map(t=>t.transportName)].map(cleanTransportName).filter(name=>name&&!kinds.includes(name)))];
+const editorKind=value=>value.startsWith('custom:')?'其他':value;
+const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+const write=(key,value)=>{
+ try{localStorage.setItem(key,JSON.stringify(value));if(key==='album-preview-tickets'||syncSettingsKeys.includes(key))window.dispatchEvent(new Event('album-local-change'))}
+ catch{
+  const notice=el('p','設定尚未儲存。請檢查裝置空間後重試。');notice.setAttribute('role','alert');
+  notice.append(button('重試儲存',()=>{notice.remove();write(key,value)}));$('body').append(notice);
+ }
+};
+let tickets=read('album-preview-tickets',seed),placement=read('album-preview-placement','destination'),country='',region='',kindFilter='';
+const activeTickets=()=>{
+ const hasCollection=tickets.some(t=>t.id>5);
+ return tickets.filter(t=>!t.deletedAt&&(!hasCollection||t.id>5));
+};
+let columns=read('album-columns','auto'),sort=read('album-sort','newest');
+let background=read('album-background','');
+let savedColors=read('album-custom-backgrounds',[]);
+let visibleTickets=[];
+function applyBackground(){
+ if(!/^#[0-9a-f]{6}$/i.test(background)){
+  document.body.style.removeProperty('--album-background');delete document.body.dataset.lightBackground;delete document.body.dataset.customTheme;return;
+ }
+ document.body.dataset.customTheme='true';
+ document.body.style.setProperty('--album-background',background);
+ const channels=background.slice(1).match(/../g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ const luminance=channels.reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ document.body.dataset.lightBackground=String(luminance>.18);
+}
+for(const t of tickets){
+ if(t.destination==='日本'&&[4,5].includes(t.id)){t.destinationCountry='日本';t.destination=t.id===4?'大阪':'兵庫'}
+ if(t.origin==='日本'&&t.id===5){t.originCountry='日本';t.origin='大阪'}
+}
+const ticketQuantity=t=>Number.isSafeInteger(Number(t.quantity))&&Number(t.quantity)>0?Number(t.quantity):1;
+function persistTickets(next){
+ localStorage.setItem('album-preview-tickets',JSON.stringify(next));
+ tickets=next;render();window.dispatchEvent(new Event('album-local-change'));
+}
+function fileData(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);
+ });
+}
+async function prepareAttachment(file){
+ if(!file.type.startsWith('image/'))throw Error('筆記附件只支援照片。');
+ const img=new Image();img.src=await fileData(file);await img.decode();
+ const scale=Math.min(1,1280/Math.max(img.width,img.height));
+ const canvas=el('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+ canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+ return {name:file.name,type:'image/jpeg',bytes:file.size,url:canvas.toDataURL('image/jpeg',.78)};
+}
+function sections(t){
+ const keys=placement==='both'?['origin','destination']:[placement];
+ const places=keys.filter(k=>t[k]||t[k+'Country']).map(k=>[t[k+'Country']||(t[k]?'臺灣':'待整理'),t[k]||'待整理']);
+ return places.length?places:[['待整理','待整理']];
+}
+const dollars=t=>t.amount!=null&&String(t.amount).trim()!==''?(t.currency||'TWD')+' '+t.amount:'';
+function filter(label,values,current,action){
+ const field=el('label',label),select=el('select');
+ for(const [value,title] of values){const option=el('option',title);option.value=value;select.append(option)}
+ select.value=current;select.onchange=()=>action(select.value);field.append(select);return field;
+}
+function open(title){$('panelTitle').textContent=title;$('body').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('body')}
+const panel=$('panel');
+function outsidePanel(event){
+ if(event.target!==panel)return false;
+ const bounds=panel.getBoundingClientRect();
+ return event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom;
+}
+let startedOutside=false;
+panel.addEventListener('pointerdown',event=>{startedOutside=outsidePanel(event)});
+panel.addEventListener('click',event=>{if(startedOutside&&outsidePanel(event))panel.close();startedOutside=false});
+function render(){
+ if(!$('calendarMain').hidden){calendar($('calendarMain'));return}
+ renderTypeFilters();
+ const query=$('ticketSearch').value.trim().normalize('NFKC').replaceAll('台','臺').toLowerCase();
+ const matches=t=>!query||[t.title,t.venue,t.from,t.to,t.code,t.trip,t.note,t.caption,t.transportName].some(v=>String(v??'').normalize('NFKC').replaceAll('台','臺').toLowerCase().includes(query));
+ const all=activeTickets().flatMap(sections);
+ const sorted=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+ const countries=sorted(all.map(([c])=>c));
+ if(!countries.includes(country)){country='';region=''}
+ const inCountry=c=>[...new Set(all.filter(([x])=>x===c).map(([,r])=>r))].sort((a,b)=>compareRegions(c,a,b));
+ const regions=inCountry(country);
+ if(!regions.includes(region))region='';
+ $('regions').replaceChildren(filter('Country',[['','All countries'],...countries.map(c=>[c,c])],country,v=>{country=v;region='';render();$('regions').querySelector('select').focus()}));
+ if(country)$('regions').append(filter('Region',[['','All regions'],...regions.map(r=>[r,r])],region,v=>{region=v;render();$('regions').querySelectorAll('select')[1].focus()}));
+ $('album').replaceChildren();
+ const ordered=activeTickets().filter(t=>(!kindFilter||(kindFilter.startsWith('custom:')?t.kind==='其他'&&t.transportName===kindFilter.slice(7):t.kind===kindFilter))&&matches(t)).sort((a,b)=>sort==='oldest'?a.date.localeCompare(b.date):sort==='title'?ticketTitle(a).localeCompare(ticketTitle(b),'zh-Hant'):b.date.localeCompare(a.date));
+ visibleTickets=[];
+ const visibleIds=new Set();
+ for(const c of country?[country]:countries){
+  const section=el('section',null,'region');
+  section.append(el('h2',c));
+  for(const r of region?[region]:inCountry(c)){
+   const rows=ordered.filter(t=>sections(t).some(([x,y])=>x===c&&y===r));
+   if(!rows.length)continue;
+   const grid=el('div',null,'grid');grid.dataset.cols=columns;
+   const heading=el('h3',null,'region-heading');heading.append(el('span',r),el('span',`(${rows.reduce((sum,t)=>sum+ticketQuantity(t),0)})`,'region-count'));section.append(heading,grid);
+   for(const t of rows){
+    grid.append(card(t));
+    if(!visibleIds.has(t.id)){visibleIds.add(t.id);visibleTickets.push(t)}
+   }
+  }
+  if(section.children.length>1)$('album').append(section);
+ }
+ if(!$('album').children.length)$('album').append(el('p','沒有符合條件的票根。','empty'));
+}
+function card(t,interactive=true){
+ const b=interactive?button('',()=>detail(t)):el('div');b.className='ticket';b.dataset.kind=t.kind;
+ const top=el('span',null,'ticket-head'),route=el('span',null,'ticket-route'),foot=el('span',null,'ticket-foot');
+ const headings={台鐵:'臺灣鐵路 · 乘車票',高鐵:'台灣高鐵 · THSR',捷運:'捷運 · 乘車紀錄',飛機:'登機證 · BOARDING PASS',其他:'交通票券'};
+ top.append(el('span',t.kind==='其他'&&t.transportName?t.transportName:headings[t.kind]||t.kind));
+ if(t.code&&t.kind!=='飛機')top.append(el('span',t.code));
+ if(eventKinds.has(t.kind)||t.title)route.append(el('span',ticketTitle(t)));
+ else route.append(el('span',t.from||'待補起站'),el('i','→'),el('span',t.to||'待補迄站'));
+ foot.append(el('span',[t.date,t.time,t.venue,t.seat,t.quantity>1?t.quantity+' 張':''].filter(Boolean).join('　')));
+ if(dollars(t))foot.append(el('span',dollars(t)));
+ if(t.kind==='捷運')b.append(el('span','捷運','token'));
+ b.append(top,route,foot);
+ if(t.kind==='飛機'&&t.code)b.append(el('span',t.code,'boarding-stub'));
+ if(t.id<=5)b.append(el('span','Sample · 示範票根','ticket-caption'));
+ if(t.caption)b.append(el('span',t.caption,'ticket-caption'));
+ decorateTicket(b,t);
+ return b;
+}
+function detail(t){
+ const body=open(ticketTitle(t));
+ body.append(card(t,false));
+ if(t.status)body.append(el('p',t.status,'muted'));
+ const tools=el('div',null,'editor-actions');
+ tools.append(button('編輯票根',()=>editor('',t,t)),button('匯出／分享',()=>poster([t],'')),button('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
+ body.append(tools);
+ if(t.trip)body.append(button('查看旅程 · '+t.trip,()=>journeys(t.trip)));
+ const note=el('textarea');note.setAttribute('aria-label','旅途筆記');note.value=t.note||'';
+ const label=el('label','旅途筆記');label.append(note);body.append(label);
+ const attachment=el('input');attachment.type='file';attachment.accept='image/*';attachment.multiple=true;
+ const field=el('label','附上照片');field.append(attachment);
+ const gallery=el('div',null,'media');
+ let items=[...(t.attachments||[])];
+ function showMedia(){
+  gallery.replaceChildren();
+  for(const [index,item] of items.entries()){
+   const node=el(item.type.startsWith('video/')?'video':'img');node.src=item.url;
+   if(node.tagName==='VIDEO'){node.controls=true;node.preload='metadata'}else node.alt='旅途筆記相片';
+   gallery.append(node,button('移除附件 · '+item.name,()=>{items.splice(index,1);showMedia();saved.textContent='請儲存筆記以套用變更。'}));
+  }
+ }
+ const saved=el('p');saved.setAttribute('role','status');
+ const saveNote=button('儲存筆記',()=>{
+  const latest=read('album-preview-tickets',tickets);
+  const next=latest.map(ticket=>ticket.id===t.id?{...ticket,note:note.value,attachments:items}:ticket);
+  try{persistTickets(next);saved.textContent='已儲存於此裝置。雲端進度請查看同步狀態。'}
+  catch{saved.textContent='無法儲存。請移除部分附件後重試。'}
+ });
+ attachment.onchange=async()=>{
+  const files=[...attachment.files];if(!files.length)return;
+  attachment.disabled=true;saveNote.disabled=true;saved.textContent='正在準備附件…';
+  try{items.push(...await Promise.all(files.map(prepareAttachment)));showMedia();saved.textContent='附件已備妥，請儲存筆記。'}
+  catch(error){saved.textContent=error.message||'無法讀取附件。'}
+  finally{attachment.disabled=false;attachment.value='';saveNote.disabled=false}
+ };
+ body.append(field,gallery,saveNote,saved);showMedia();
+}
+function settings(){
+ const body=open('跨區票收藏位置');
+ const choices={origin:'只放出發地',destination:'只放抵達地',both:'兩地都顯示'};
+ for(const [value,label] of Object.entries(choices)){
+  const l=el('label'),radio=el('input');radio.type='radio';radio.name='placement';radio.value=value;radio.checked=value===placement;
+  radio.onchange=()=>{placement=value;write('album-preview-placement',placement);render()};l.append(radio,' '+label);body.append(l);
+ }
+ body.append(el('p','兩地顯示時，兩處都會打開同一張票。','muted'));
+ body.append(filter('收藏牆欄數',[['auto','自動'],...['1','2','3','4'].map(n=>[n,n+' 欄'])],columns,v=>{columns=v;write('album-columns',v);render()}));
+ body.append(filter('票根排序',[['newest','日期由新到舊'],['oldest','日期由舊到新'],['title','名稱']],sort,v=>{sort=v;write('album-sort',v);render()}));
+ backgroundSettings(body);
+ body.append(button('垃圾桶',trashSettings));
+ backupSettings(body);
+ appSettings(body);
+ cloudSettings(body);
+}
+function ticketTrashChange(id,deleting){
+ const latest=read('album-preview-tickets',tickets);
+ const next=latest.map(t=>t.id===id?{...t,deletedAt:deleting?new Date().toISOString():null}:t);
+ try{localStorage.setItem('album-preview-tickets',JSON.stringify(next))}
+ catch{
+  const status=el('p','無法儲存變更，請檢查瀏覽器儲存空間。');
+  status.setAttribute('role','alert');$('body').append(status);return;
+ }
+ tickets=next;render();
+ if(deleting)panel.close();
+ else trashSettings();
+ syncAlbum();
+}
+function trashSettings(){
+ const body=open('垃圾桶');
+ const list=tickets.filter(t=>t.deletedAt).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
+ if(!list.length){body.append(el('p','垃圾桶是空的。'));return}
+ for(const ticket of list){
+  const row=el('div');
+  row.append(el('p',ticket.date+' · '+ticketTitle(ticket)),button('還原票根',()=>ticketTrashChange(ticket.id,false)));
+  body.append(row);
+ }
+}
+function backupSettings(body){
+ const title=el('h3','收藏備份');
+ const status=el('p');status.setAttribute('role','status');
+ const load=el('input');load.type='file';load.accept='.json,application/json';load.hidden=true;
+ const download=button('匯出備份',()=>{
+  const data={format:'ticket-album-v1',tickets:tickets.filter(t=>t.id>5),settings:{placement,columns,sort,background,savedColors,customTransports:read('album-custom-transports',[])}};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=el('a');a.href=url;a.download='旅途票簿備份.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ load.onchange=async()=>{
+  const file=load.files[0];if(!file)return;
+  try{
+   const data=JSON.parse(await file.text());
+   if(data.format!=='ticket-album-v1'||!Array.isArray(data.tickets)||!data.tickets.every(t=>t&&kinds.includes(t.kind)&&typeof t.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)))throw Error('這不是有效的旅途票簿備份。');
+   const current=tickets.filter(t=>t.id>5);
+   const key=t=>JSON.stringify([ticketKey(t),t.title||'',t.venue||'',t.seat||'']);
+   const keys=new Set(current.map(key));
+   const restored=[];
+   for(const t of data.tickets){
+    const k=key(t);if(keys.has(k))continue;
+    keys.add(k);restored.push({...t,id:Date.now()*1000+restored.length});
+   }
+   const updated=[...tickets,...restored];
+   localStorage.setItem('album-preview-tickets',JSON.stringify(updated));
+   tickets=updated;
+   window.dispatchEvent(new Event('album-local-change'));
+   const s=data.settings||{};
+   if(['origin','destination','both'].includes(s.placement)){placement=s.placement;write('album-preview-placement',placement)}
+   if(['auto','1','2','3','4'].includes(s.columns)){columns=s.columns;write('album-columns',columns)}
+   if(['newest','oldest','title'].includes(s.sort)){sort=s.sort;write('album-sort',sort)}
+   const isColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+   if(s.background===''||isColor(s.background)){background=s.background;write('album-background',background);applyBackground()}
+   if(Array.isArray(s.savedColors)){savedColors=[...new Set([...savedColors,...s.savedColors.filter(isColor)])];write('album-custom-backgrounds',savedColors)}
+   if(Array.isArray(s.customTransports))write('album-custom-transports',[...new Set([...customTransportNames(),...s.customTransports.map(cleanTransportName).filter(Boolean)])]);
+   render();settings();
+   const notice=el('p','已還原 '+restored.length+' 筆票根，略過 '+(data.tickets.length-restored.length)+' 筆重複紀錄。');
+   notice.setAttribute('role','status');$('body').prepend(notice);
+  }catch(error){status.textContent=error.message}
+  finally{load.value=''}
+ };
+ body.append(title,download,button('還原備份',()=>load.click()),load,status);
+}
+function backgroundSettings(body){
+ const palette=el('div',null,'palette'),custom=el('div',null,'palette-custom');
+ const label=el('label','自訂顏色 '),color=el('input'),status=el('p');
+ const presets=[['深夜黑','#15141b'],['深海藍','#182c46'],['森林綠','#203c31'],['暮紫','#382849'],['米白','#f3ead9'],['淡霧藍','#dce8f4']];
+ color.type='color';color.value=background||'#15141b';label.append(color);
+ status.setAttribute('role','status');
+ function select(value){
+  background=value;color.value=value||'#15141b';
+  applyBackground();write('album-background',value);drawColors();
+ }
+ function drawColors(){
+  const colors=[...presets,...savedColors.map(value=>[value,value])];
+  palette.replaceChildren(...colors.map(([name,value])=>{
+   const swatch=button(name,()=>{select(value);status.textContent='';palette.querySelector('[aria-pressed=true]')?.focus()});
+   swatch.className='swatch';swatch.setAttribute('aria-pressed',String(background===value));
+   const dot=el('span',null,'swatch-dot');dot.style.setProperty('--swatch',value);dot.setAttribute('aria-hidden','true');
+   swatch.prepend(dot);return swatch;
+  }));
+ }
+ color.oninput=()=>select(color.value);
+ const save=button('新增到色票',()=>{
+  const value=color.value.toLowerCase();
+  if(presets.some(([,preset])=>preset===value)||savedColors.includes(value)){
+   select(value);status.textContent='這個顏色已在色票裡。';return;
+  }
+  savedColors=[...savedColors,value];
+  write('album-custom-backgrounds',savedColors);select(value);
+  status.textContent='已新增色票 '+value+'。';
+ });
+ custom.append(label,save,button('還原預設背景',()=>{select('');status.textContent=''}));
+ body.append(el('h3','頁面背景顏色'),palette,custom,status);
+ drawColors();
+}
+function journeys(selected){
+ const body=open(selected||'旅程回顧');
+ if(!selected)body.append(button('旅程建議',suggestTrips),button('年度時光回顧',yearReview));
+ const names=[...new Set(activeTickets().map(t=>t.trip).filter(Boolean))];
+ for(const name of selected?[selected]:names){
+  if(!selected)body.append(el('h3',name));
+  const list=el('ol',null,'timeline'),sum=new Map();
+  for(const t of activeTickets().filter(t=>t.trip===name).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))){
+   const li=el('li');li.append(button(t.date+' · '+t.kind+' · '+ticketTitle(t),()=>detail(t)));list.append(li);
+   if(dollars(t)){const currency=t.currency||'TWD';sum.set(currency,(sum.get(currency)||0)+Number(t.amount))}
+  }
+  body.append(list);if(sum.size)body.append(el('p',[...sum].map(([c,n])=>c+' '+n.toLocaleString()).join(' · ')));
+ }
+}
+function suggestTrips(){
+ const body=open('旅程建議'),groups=new Map();
+ const pool=activeTickets().filter(t=>t.id>5&&!t.trip).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ for(const t of pool){if(!groups.has(t.date))groups.set(t.date,[]);groups.get(t.date).push(t)}
+ for(const [date,day] of groups){
+  const routes=day.filter(t=>t.from&&t.to);
+  if(!routes.some((t,i)=>routes.slice(i+1).some(next=>normalizePlaceName(t.to)===normalizePlaceName(next.from))))continue;
+  const section=el('section'),name=el('input');name.value=date+' 出遊';name.setAttribute('aria-label','旅程名稱');
+  const choices=day.map(t=>{const check=el('input');check.type='checkbox';check.checked=true;const label=el('label');label.append(check,' '+ticketTitle(t));section.append(label);return [check,t.id]});
+  const status=el('p');status.setAttribute('role','status');
+  section.prepend(el('h3',date),name);
+  section.append(button('建立旅程',()=>{
+   const title=name.value.trim(),ids=new Set(choices.filter(([check])=>check.checked).map(([,id])=>id));
+   if(!title||!ids.size){status.textContent='請填旅程名稱並選擇票根。';return}
+   try{persistTickets(read('album-preview-tickets',tickets).map(t=>ids.has(t.id)&&!t.trip&&!t.deletedAt?{...t,trip:title}:t));journeys(title)}
+   catch{status.textContent='儲存失敗，請檢查裝置空間後重試。'}
+  }),status);body.append(section);
+ }
+ if(!body.children.length)body.append(el('p','目前沒有起迄站相接的同日票根。'));
+}
+function yearReview(){
+ const body=open('年度時光回顧'),panel=el('div');
+ const rows=activeTickets().filter(t=>t.id>5),years=[...new Set(rows.map(t=>t.date.slice(0,4)))].sort().reverse();
+ if(!years.length){body.append(el('p','收藏第一張票後即可回顧。'));return}
+ function draw(year){
+  const list=rows.filter(t=>t.date.startsWith(year+'-')),places=new Set(),routes=new Map(),types=new Map(),cost=new Map();
+  for(const t of list){
+   for(const side of ['origin','destination'])if(t[side])places.add([t[side+'Country'],t[side]].filter(Boolean).join('／'));
+   if(t.from&&t.to){const route=t.from+' → '+t.to;routes.set(route,(routes.get(route)||0)+1)}
+   const type=transportLabel(t);types.set(type,(types.get(type)||0)+1);
+   if(dollars(t)){const currency=(t.currency||'TWD').toUpperCase();cost.set(currency,(cost.get(currency)||0)+Number(t.amount))}
+  }
+  const ranked=entries=>[...entries].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([key,count])=>key+' × '+count).join('、');
+  panel.replaceChildren(el('p','收藏 '+list.reduce((sum,t)=>sum+ticketQuantity(t),0)+' 張票根'));
+  if(places.size)panel.append(el('p','造訪地區：'+[...places].join('、')));
+  if(routes.size)panel.append(el('p','常搭路線：'+ranked(routes)));
+  panel.append(el('p','各票種紀錄：'+[...types].map(([key,count])=>key+' × '+count).join('、')));
+  if(cost.size)panel.append(el('p','已記錄支出：'+[...cost].map(([key,sum])=>key+' '+sum.toLocaleString()).join('、')));
+  const highlights=[...list].sort((a,b)=>Number(!!(b.cover||b.attachments?.length))-Number(!!(a.cover||a.attachments?.length))).slice(0,4);
+  for(const t of highlights){panel.append(card(t));const photo=t.attachments?.find(item=>item.type.startsWith('image/'));if(photo){const img=el('img');img.src=photo.url;img.alt=ticketTitle(t)+'的旅途照片';img.className='poster-preview';panel.append(img)}}
+ }
+ body.append(filter('年份',years.map(y=>[y,y]),years[0],draw),panel);draw(years[0]);
+}
+function pendingPlaces(){
+ const body=open('待整理地區'),list=el('div'),status=el('p');
+ status.setAttribute('role','status');
+ const pending=activeTickets().filter(t=>t.id>5&&['origin','destination'].some(side=>(t[side]||t[side+'Country']||(side==='origin'?t.from:t.to))&&(!t[side]||!t[side+'Country'])));
+ for(const t of pending){
+  const missing=['origin','destination'].flatMap(side=>{
+   if(!(t[side]||t[side+'Country']||(side==='origin'?t.from:t.to)))return [];
+   const label=side==='origin'?'出發':'抵達';
+   return [!t[side+'Country']?label+'國家':'',!t[side]?label+'地區':''].filter(Boolean);
+  });
+  list.append(button(ticketTitle(t)+' · 缺少'+missing.join('、'),()=>editor('',t,t)));
+ }
+ const fill=button('批次補齊明確的地區',async()=>{
+  fill.disabled=true;const updates=[];
+  try{
+   for(const [index,t] of pending.entries()){
+    if(!status.isConnected||!panel.open)break;
+    status.textContent='處理 '+(index+1)+'／'+pending.length;
+    for(const [field,side] of [['from','origin'],['to','destination']]){
+     if(!t[field]||(t[side]&&t[side+'Country']))continue;
+     const places=(await searchStationPlace(t[field],t.kind)).filter(p=>p.region&&p.country&&normalizePlaceName(p.name)===normalizePlaceName(t[field])&&(!t[side+'Country']||p.country===t[side+'Country'])&&(!t[side]||p.region===t[side]));
+     if(new Set(places.map(p=>p.country+'|'+p.region)).size===1)updates.push({t,field,side,place:places[0]});
+    }
+   }
+   if(updates.length){
+    const byId=new Map();
+    for(const update of updates){const entries=byId.get(update.t.id)||[];entries.push(update);byId.set(update.t.id,entries)}
+    persistTickets(read('album-preview-tickets',tickets).map(t=>{
+     if(!byId.has(t.id)||t.deletedAt)return t;
+     const next={...t};
+     for(const {t:old,field,side,place} of byId.get(t.id)){
+      if(t[field]!==old[field]||t.kind!==old.kind||t[side]!==old[side]||t[side+'Country']!==old[side+'Country'])continue;
+      next[side]||=place.region;next[side+'Country']||=place.country;
+     }
+     return next;
+    }));
+   }
+   if(status.isConnected&&panel.open){pendingPlaces();$('body').prepend(el('p',updates.length?'已套用明確地區，其餘可逐筆確認。':'沒有找到可自動套用的地區。'))}
+  }catch(error){status.textContent='未完成補齊，可重試。'+error.message}
+  finally{fill.disabled=false}
+ });
+ if(pending.length)body.append(fill,status,list);else body.append(el('p','目前沒有需要補齊的地區。'));
+}
+function add(){
+ const body=open('新增票根');
+ const next=button('手動填寫',()=>editor(''));
+ const upload=el('input');upload.type='file';upload.accept='image/*';
+ const label=el('label','選擇票券照片或交易截圖');label.append(upload);
+ upload.onchange=()=>{
+  const file=upload.files[0];if(!file)return;
+  const url=URL.createObjectURL(file),screen=open('從照片或截圖建立票根'),status=el('p');
+  const picture=el('img');picture.src=url;picture.alt='待辨識的票券';picture.className='poster-preview';
+  const scan=button('自動辨識',async()=>{
+   scan.disabled=true;
+   try{
+    const raw=await scanTicket(file,text=>{status.textContent=text});
+    const drafts=ticketDrafts(raw);
+    status.textContent='逐筆核對辨識結果，點開編輯並收藏需要的紀錄。';
+    const list=el('div',null,'editor-actions');
+    for(const [i,draft] of drafts.entries()){
+     const missing=[!draft.date?'日期':'',!draft.from?'起站':'',!draft.to?'迄站':'',!draft.amount?'金額':''].filter(Boolean);
+     const description=['第 '+(i+1)+' 筆',draft.date,draft.from,draft.to,dollars(draft),missing.length?'待核對 '+missing.join('、'):''].filter(Boolean).join(' · ');
+     const draftKey='ocr:'+file.name+':'+file.lastModified+':'+file.size+':'+i;
+     const choice=button(description,()=>editor(url,draft,null,draftKey,()=>{
+      choice.disabled=true;choice.append(' · 已收藏');open('核對辨識結果').append(list,review);
+     },()=>open('核對辨識結果').append(list,review)));
+     list.append(choice,el('br'));
+    }
+    const review=el('details');review.append(el('summary','辨識原文'),el('p',raw));
+    status.after(list,review);
+   }catch(e){status.textContent=e.message;scan.disabled=false}
+  });
+  screen.append(picture,scan,button('手動填寫',()=>editor(url)),status);
+ };
+ body.append(next,button('匯入 Excel／CSV／TSV',importDialog),label);
+}
+function importDialog(){
+ const body=open('匯入票根'),file=el('input'),preview=el('div');
+ file.type='file';file.accept='.xlsx,.csv,.tsv';
+ const label=el('label','選擇 Excel（.xlsx）、CSV 或 TSV');label.append(file);
+ let tables=[],selection='',kind='台鐵';
+ function show(){
+  preview.replaceChildren();
+  if(!tables.length){preview.append(el('p','沒有找到含日期及站名或金額的欄位。'));return}
+  const table=tables.find(t=>t.name===selection)||tables[0];
+  const {records,reasons,skipped=[]}=importedTickets(table,kind);
+  const transaction=t=>t.transactionId?JSON.stringify([t.kind,t.transportName||'',t.transactionId,t.date,t.from,t.to,t.code]):'';
+  const routeKey=t=>JSON.stringify([t.kind,t.transportName||'',t.date,normalizePlaceName(t.from||''),normalizePlaceName(t.to||'')]);
+  const existing=new Set(tickets.filter(t=>t.id>5).map(ticketKey));
+  const routes=new Set(tickets.filter(t=>t.id>5).map(routeKey));
+  const transactions=new Set(tickets.filter(t=>t.id>5).map(transaction).filter(Boolean));
+  let duplicates=0;
+  const list=el('div',null,'batch'),selected=[];
+  const rowDescription=t=>[t.date,t.kind,[t.from,t.to].filter(Boolean).join(' → '),t.code,dollars(t),t.quantity>1?t.quantity+' 張':'',t.status,!t.destination?'抵達地區待整理':''].filter(Boolean).join(' · ');
+  const submit=button('收藏選取的票根',()=>{
+   const latest=read('album-preview-tickets',tickets);
+   const savedKeys=new Set(latest.filter(t=>t.id>5).map(transaction).filter(Boolean));
+   const added=[];
+   for(const [check,t] of selected){
+    const key=transaction(t);
+    if(!check.checked||(key&&savedKeys.has(key)))continue;
+    if(key)savedKeys.add(key);
+    added.push({...t,id:Date.now()*1000+added.length});
+   }
+   if(!added.length){tickets=latest;show();return}
+   const updated=[...latest,...added];
+   try{localStorage.setItem('album-preview-tickets',JSON.stringify(updated))}
+   catch{preview.prepend(el('p','瀏覽器無法儲存，請先確認儲存空間。'));return}
+   tickets=updated;country='';region='';render();window.dispatchEvent(new Event('album-local-change'));
+   open('匯入完成').append(el('p','已收藏 '+added.length+' 筆票根。'));
+  });
+  for(const t of records){
+   const choice=el('label'),check=el('input');check.type='checkbox';
+   const key=ticketKey(t),id=transaction(t),route=routeKey(t);
+   const duplicate=!!id&&transactions.has(id);
+   const possible=!duplicate&&(existing.has(key)||((t.from||t.to)&&routes.has(route)));
+   if(duplicate||possible)duplicates++;
+   existing.add(key);routes.add(route);if(id)transactions.add(id);
+   check.checked=!duplicate&&!possible;check.disabled=duplicate;
+   const badge=duplicate?' · 確定重複':possible?' · 疑似重複，可勾選保留':'';
+   selected.push([check,t,badge]);
+   choice.append(check,' '+rowDescription(t)+badge);
+   list.append(choice);
+  }
+  const summary=[(records.length-duplicates)+' 筆可匯入'];
+  if(reasons.unpaid)summary.push(reasons.unpaid+' 筆未付款或無付款確認');
+  if(reasons.invalid)summary.push(reasons.invalid+' 筆缺少必要欄位');
+  if(reasons.excluded)summary.push(reasons.excluded+' 筆訂單狀態或票數不符');
+  if(duplicates)summary.push(duplicates+' 筆確定或疑似重複');
+  preview.append(filter('工作表',tables.map(t=>[t.name,t.name]),table.name,v=>{selection=v;show()}),el('p',summary.join('，')+'。'),list);
+  if(skipped.length){const report=el('details');report.append(el('summary','查看每列略過原因'),...skipped.map(([row,reason])=>el('p','第 '+row+' 列 · '+reason)));preview.append(report)}
+  const lookupStatus=el('p');lookupStatus.setAttribute('role','status');
+  let stopped=false;
+  const stop=button('停止查詢',()=>{stopped=true;stop.disabled=true});stop.hidden=true;
+  const lookup=button('線上補齊選取票根的地區',async()=>{
+   stopped=false;lookup.disabled=true;submit.disabled=true;stop.disabled=false;stop.hidden=false;
+   let completed=0,unresolved=0;
+   const pending=selected.filter(([check])=>check.checked).map(([,record])=>record);
+   try{
+    for(const record of pending){
+     for(const [side,countryKey,regionKey] of [['from','originCountry','origin'],['to','destinationCountry','destination']]){
+      if(stopped||!lookupStatus.isConnected)return;
+      if(!record[side]||record[countryKey]&&record[regionKey])continue;
+      lookupStatus.textContent='正在查詢 '+record[side]+'… 已處理 '+completed+'／'+pending.length+' 筆';
+      const candidates=await searchStationPlace(record[side],record.kind);
+      if(stopped||!lookupStatus.isConnected)return;
+      const exact=candidates.filter(place=>normalizePlaceName(place.name)===normalizePlaceName(record[side]));
+      if(new Set(exact.map(p=>p.country+'|'+p.region)).size===1){
+       const place=exact[0];
+       if(!record[countryKey]||record[countryKey]===place.country){record[countryKey]=place.country;record[regionKey]||=place.region}
+      }
+     }
+     completed++;
+     if(!record.destination||!record.destinationCountry)unresolved++;
+     const [check,,badge]=selected.find(([,t])=>t===record);
+     check.parentElement.replaceChildren(check,' '+rowDescription(record)+badge);
+    }
+    lookupStatus.textContent='已處理 '+completed+' 筆。'+(unresolved?unresolved+' 筆地區仍需確認，收藏後可在編輯票根時選擇同名站或手動補填。':'地區已補齊。');
+   }catch(error){lookupStatus.textContent='查詢暫停，已找到的地區已保留。'+error.message}
+   finally{lookup.disabled=false;submit.disabled=false;stop.hidden=true;if(stopped&&lookupStatus.isConnected)lookupStatus.textContent='已停止，已找到的地區已保留。'}
+  });
+  if(records.length>duplicates)preview.append(lookup,stop,lookupStatus);
+  if(records.length>duplicates)preview.append(submit);
+ }
+ file.onchange=async()=>{
+  const selected=file.files[0];if(!selected)return;
+  preview.replaceChildren(el('p','讀取檔案中…'));
+  try{
+   const ext=selected.name.split('.').pop().toLowerCase();
+   if(!['xlsx','csv','tsv'].includes(ext))throw Error('請選擇 .xlsx、.csv 或 .tsv 檔。');
+   tables=ext==='xlsx'?await excelTables(selected):[{name:selected.name,rows:parseDelimited(await selected.text(),ext==='tsv'?'\t':',')}];
+   tables=tables.filter(t=>importedTickets(t,kind)!==null);selection=tables.find(t=>t.name==='訂票紀錄')?.name||tables[0]?.name||'';
+   show();
+  }catch(error){tables=[];preview.replaceChildren(el('p',error.message||'檔案讀取失敗。'))}
+ };
+ body.append(label,filter('未填交通工具時使用',kinds.map(k=>[k,k]),kind,v=>{kind=v;if(file.files.length)show()}),preview);
+}
+function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null){
+ const storageKey='album-editor-draft:'+(original?.id??(draftKey||'new'));
+ const recovered=read(storageKey,null);
+ if(recovered)draft={...draft,...recovered};
+ const body=open(original?'編輯票根':url?'確認票根內容':'新增票根'),form=el('form',null,'ticket-editor'),inputs={},labels={};
+ const locationState=structuredClone(draft.locationSource||{});
+ if(url){const box=el('div',null,'media'),img=el('img');img.src=url;img.alt='待整理的票券圖片';box.append(img);body.append(box)}
+ const fields=[['kind','票種','select'],['transportName','交通工具名稱','text'],['title','票名／片名','text'],['date','日期','date'],['time','時間','time'],['from','起站','text'],['to','迄站','text'],['originCountry','出發國家','text'],['origin','出發地區','text'],['destinationCountry','收藏國家','text'],['destination','收藏地區','text'],['code','車次、班號或來源','text'],['venue','場地','text'],['seat','座位','text'],['amount','金額','number'],['currency','幣別','text'],['trip','旅程名稱','text'],['caption','票面短句','text'],['template','票面樣式','select'],['paper','紙色','color'],['ink','印字色','color']];
+ for(const [name,title,type] of fields){
+  const label=el('label',title+' '),input=el(type==='select'?'select':'input');input.name=name;
+  if(type==='select')input.append(...(name==='kind'?[...kinds.map(k=>[k,k]),...customTransportNames().map(k=>['custom:'+k,k])]:Object.entries(ticketStyles).map(([k,v])=>[k,v[0]])).map(([k,title])=>{const option=el('option',title);option.value=k;return option}));
+  else{input.type=type;if(name==='date')input.required=true;if(name==='amount'){input.min='0';input.step='0.01'}}
+  const defaultStyle=ticketStyles[draft.template]||ticketStyles.classic;
+  input.value=draft[name]??({kind:'台鐵',template:'classic',currency:'TWD',paper:defaultStyle[1],ink:defaultStyle[2]}[name]||'');
+  if(name==='kind'&&draft.kind==='其他'&&draft.transportName&&customTransportNames().includes(draft.transportName))input.value='custom:'+draft.transportName;
+  if(name==='transportName'){input.maxLength=32;input.placeholder='例如渡輪、纜車、租車'}
+  inputs[name]=input;labels[name]=label;label.append(input);form.append(label);
+ }
+ let cover=draft.cover||'';
+ const picture=el('input');picture.type='file';picture.accept='image/*';
+ const coverLabel=el('label','票面封面');coverLabel.append(picture);
+ const preview=el('div'),result=el('p');
+ const record=()=>{
+  const values={...draft,...Object.fromEntries(new FormData(form)),cover,locationSource:locationState};
+  values.kind=editorKind(inputs.kind.value);
+  if(values.kind==='其他')values.transportName=inputs.kind.value.startsWith('custom:')?inputs.kind.value.slice(7):cleanTransportName(inputs.transportName.value);
+  else delete values.transportName;
+  if(draft.kind&&draft.kind!==values.kind){
+   for(const [name,input] of Object.entries(inputs))if(input.disabled&&name!=='transportName')delete values[name];
+  }
+  return values;
+ };
+ const refresh=()=>preview.replaceChildren(card(record(),false));
+ picture.onchange=()=>{
+  if(!picture.files[0])return;
+  const reader=new FileReader();
+  reader.onload=()=>{cover=String(reader.result);refresh()};reader.readAsDataURL(picture.files[0]);
+ };
+ inputs.template.onchange=()=>{const [,paper,ink]=ticketStyles[inputs.template.value];inputs.paper.value=paper;inputs.ink.value=ink;refresh()};
+ for(const name of ['paper','ink'])inputs[name].onchange=()=>{if(inputs.template.value==='classic')inputs.template.value='minimal';refresh()};
+ const search=button('搜尋電影資料',async()=>{
+  if(!inputs.title.value.trim()){result.textContent='先輸入片名再搜尋。';return}
+  result.textContent='搜尋中…';search.disabled=true;
+  try{
+   const movies=await movieLookup(inputs.title.value.trim());
+   result.textContent=movies.length?'選擇要帶入的電影':'找不到電影，仍可手動輸入。';
+   if(movies.length)result.replaceChildren(...movies.map(m=>button(m.trackName,()=>{inputs.title.value=m.trackName;cover=m.artworkUrl100||'';result.textContent='已帶入片名與封面。';refresh()})));
+  }catch{result.textContent='目前無法取得線上電影資料，可手動填寫。'}finally{search.disabled=false}
+ });
+ const kindFields={
+  台鐵:['from','to','originCountry','origin','code','seat'],
+  高鐵:['from','to','originCountry','origin','code','seat'],
+  捷運:['from','to','originCountry','origin'],
+  飛機:['from','to','originCountry','origin','code','seat'],
+  公車:['from','to','originCountry','origin','code'],
+  電影:['title','venue','seat'],
+  演出:['title','venue','seat'],
+  景點:['title','venue'],
+  其他:['transportName','title','from','to','originCountry','origin','code','venue','seat']
+ };
+ const common=['kind','date','time','destinationCountry','destination','amount','currency','trip','caption','template','paper','ink'];
+ const updateKind=()=>{
+  const kind=editorKind(inputs.kind.value);
+  const domestic=['台鐵','高鐵'].includes(kind);
+  for(const [countryKey,regionKey] of [['originCountry','origin'],['destinationCountry','destination']]){
+   inputs[countryKey].readOnly=domestic;
+   if(domestic){
+    if(inputs[countryKey].value&&!['臺灣','台灣','Taiwan','TW'].includes(inputs[countryKey].value))inputs[regionKey].value='';
+    inputs[countryKey].value='臺灣';
+   }
+  }
+  const allowed=new Set([...common,...kindFields[kind]]);
+  if(inputs.kind.value.startsWith('custom:'))allowed.delete('transportName');
+  for(const [name,input] of Object.entries(inputs)){input.disabled=!allowed.has(name);labels[name].hidden=input.disabled}
+  search.hidden=kind!=='電影';
+  inputs.title.required=eventKinds.has(kind);
+  labels.destinationCountry.firstChild.textContent=eventKinds.has(kind)?'收藏國家 ':'抵達國家 ';
+  labels.destination.firstChild.textContent=eventKinds.has(kind)?'收藏地區 ':'抵達地區 ';
+  result.replaceChildren();
+  refresh();
+ };
+ inputs.kind.onchange=updateKind;form.addEventListener('input',()=>{
+  refresh();
+  try{localStorage.setItem(storageKey,JSON.stringify(record()));saveError.textContent='草稿已暫存於此裝置。'}
+  catch{saveError.textContent='草稿無法暫存，請保持此頁並嘗試儲存。'}
+ });
+ const styleOptions=el('details');styleOptions.append(el('summary','票面樣式與封面'),labels.template,labels.paper,labels.ink,labels.caption,coverLabel,button('移除封面',()=>{cover='';refresh()}));
+ labels.title.after(search,result);
+ const submit=el('button',original?'儲存變更':'收藏票根','primary');submit.type='submit';form.append(styleOptions,preview,submit);
+ if(original)form.append(button('移到垃圾桶',()=>ticketTrashChange(original.id,true)));
+ if(back)form.append(button('返回辨識清單',back));
+ if(recovered)form.append(button('捨棄草稿',()=>{localStorage.removeItem(storageKey);editor(url,original||{},original,draftKey,afterSave,back)}));
+ form.onsubmit=e=>{
+  e.preventDefault();const saved={...record(),id:original?.id??Date.now()};
+  const latest=read('album-preview-tickets',tickets);
+  if(original&&latest.find(t=>t.id===saved.id)?.deletedAt){saveError.textContent='這張票根已移到垃圾桶。請先還原再編輯。';return}
+  const next=original?latest.map(t=>t.id===saved.id?{...saved,note:t.note,attachments:t.attachments}:t):[...latest,saved];
+  try{localStorage.setItem('album-preview-tickets',JSON.stringify(next))}catch{saveError.textContent='儲存空間不足，請縮小封面後重試。';return}
+  localStorage.removeItem(storageKey);
+  tickets=next;country='';region='';render();window.dispatchEvent(new Event('album-local-change'));
+  if(afterSave)afterSave();else detail(next.find(t=>t.id===saved.id));
+  if(saved.kind==='其他'&&saved.transportName)write('album-custom-transports',[...new Set([...customTransportNames(),saved.transportName])]);
+ };
+ const saveError=el('p');saveError.setAttribute('role','alert');form.append(saveError);body.append(form);
+ if(recovered)saveError.textContent='已恢復上次暫存的草稿。';
+ updateKind();
+ attachStationLookup({inputs,labels,form,refresh,locationState});
+}
+$('settingsBtn').onclick=settings;$('journeyBtn').onclick=()=>journeys();$('addBtn').onclick=add;
+$('albumNav').append(button('Review',pendingPlaces));
+$('syncIndicator').onclick=settings;
+$('calendarBtn').onclick=()=>navigateView('calendar');
+$('calendarBack').onclick=event=>{
+ if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();navigateView('');
+};
+$('posterBtn').onclick=()=>poster(visibleTickets);
+function renderTypeFilters(){
+ const available=['',...kinds,...customTransportNames().map(name=>'custom:'+name)];
+ if(!available.includes(kindFilter))kindFilter='';
+ const typeButtons=available.map(kind=>{
+ const names={台鐵:'TRA',高鐵:'HSR',捷運:'Metro',飛機:'Flights',公車:'Bus',電影:'Movies',演出:'Shows',景點:'Attractions',其他:'Other'};
+ const tab=button(kind.startsWith('custom:')?kind.slice(7):names[kind]||'All',()=>{kindFilter=kind;render()});
+ tab.lang='en';
+ tab.setAttribute('aria-pressed',String(kind===kindFilter));return tab;
+});
+ $('types').replaceChildren(...typeButtons);
+}
+$('ticketSearch').oninput=render;
+applyBackground();
+function showView(){
+ const isCalendar=new URLSearchParams(location.search).get('view')==='calendar';
+ $('albumMain').hidden=isCalendar;$('albumNav').hidden=isCalendar;
+ $('calendarBack').hidden=!isCalendar;$('calendarMain').hidden=!isCalendar;
+ document.title=isCalendar?'Calendar | Ticket Album':'Ticket Album';
+ render();
+}
+function navigateView(view){
+ const url=new URL(location.href);
+ if(view)url.searchParams.set('view',view);
+ else{url.searchParams.delete('view');url.searchParams.delete('month')}
+ try{history.pushState(null,'',url.href)}catch{location.assign(url.href);return}
+ showView();window.scrollTo(0,0);
+}
+window.addEventListener('popstate',showView);
+window.addEventListener('storage',event=>{
+ if(event.key==='album-preview-tickets'){tickets=read('album-preview-tickets',seed);render()}
+ if(event.key==='album-background'){background=read('album-background','');applyBackground()}
+});
+showView();
+</script>
+<style>
+ .site-header{background:color-mix(in srgb,var(--theme-surface,#251e31) 83%,transparent);border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+ #albumMain .hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-block:12px 24px;padding:clamp(12px,3vw,24px);border:2px solid color-mix(in srgb,currentColor 46%,transparent);box-shadow:4px 4px color-mix(in srgb,currentColor 23%,transparent);border-radius:12px}
+ #albumMain .hero::before{content:"";position:absolute;inset:-30px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 16% 10%,#ad63ee55,transparent 57%),radial-gradient(ellipse at 89% 20%,#43c9ac48,transparent 54%),radial-gradient(ellipse at 53% 100%,#e491a642,transparent 62%);transform:translateY(var(--aurora-shift,0px))}
+ #albumMain .hero>*{min-width:0;margin:0}
+ #albumMain .hero :is(.hero-top,.chips,.bar,.search){padding:10px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:9px;background:color-mix(in srgb,var(--theme-surface,#23202c) 89%,transparent)}
+ #albumMain .hero-top,#albumMain .chips{grid-column:1/-1}
+ #albumMain .hero h1{font:850 clamp(1.75rem,5vw,3.2rem)/1.1 ui-monospace,monospace;letter-spacing:-.07em;margin:0}
+ #albumMain .hero .primary{white-space:nowrap;box-shadow:0 0 14px #b47df568,2px 2px currentColor}
+ #albumMain .hero .search{width:100%}
+ @media(max-width:640px){#albumMain .hero{grid-template-columns:minmax(0,1fr)}#albumMain .hero-top{gap:8px;flex-wrap:wrap}}
+ @media(prefers-reduced-motion:no-preference){
+  @keyframes album-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+  #albumMain .hero h1{width:max-content;max-width:100%;animation:album-type .6s steps(10,end) both}
+  .region.album-reveal{animation:album-rise .28s ease-out}
+ }
+ @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  #album button.ticket:hover{transform:perspective(720px) rotateX(2deg) rotateY(-2deg)}
+  #album button.ticket{transition:transform .18s ease,translate .18s ease,box-shadow .18s ease}
+ }
+</style>
+<script>
+{
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const hero=document.querySelector('#albumMain .hero');
+ const album=document.getElementById('album');
+ let frame=0;
+ const update=()=>{
+  frame=0;
+  hero.style.setProperty('--aurora-shift',motion.matches?'0px':Math.min(24,Math.max(0,scrollY)*.16)+'px');
+ };
+ addEventListener('scroll',()=>{if(!motion.matches&&!frame)frame=requestAnimationFrame(update)},{passive:true});
+ motion.addEventListener('change',update);
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('album-reveal');observer.unobserve(entry.target)}
+  });
+  const observeRegions=()=>{observer.disconnect();for(const region of album.querySelectorAll('.region'))observer.observe(region)};
+  new MutationObserver(observeRegions).observe(album,{childList:true});observeRegions();
+ }
+}
+</script>
+</html>
+<style>.region-heading{display:flex;align-items:baseline;gap:.65rem}.region-count{font-size:.8rem;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}</style>
+<style>
+ :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--theme-ink,currentColor);outline-offset:3px}
+ .region-count{padding:.25em .42em;border-radius:.4em;background:color-mix(in srgb,currentColor 9%,transparent)}
+ #panel::backdrop{background:#110c1a99;backdrop-filter:blur(5px)}
+ button[aria-pressed=true]{box-shadow:inset 0 -2px currentColor}
+ @media(prefers-reduced-motion:no-preference){
+  @keyframes album-rise{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+  @keyframes album-dialog{from{opacity:0;translate:0 10px;scale:.985}to{opacity:1;translate:0 0;scale:1}}
+  #panel[open]{animation:album-dialog .2s ease-out}
+  .region,.calendar-board{animation:album-rise .24s ease-out}
+  .region:nth-child(2){animation-delay:35ms;animation-fill-mode:backwards}
+  .region:nth-child(3){animation-delay:70ms;animation-fill-mode:backwards}
+  :is(header,main,dialog) button{transition:translate .16s ease,scale .12s ease,box-shadow .16s ease,background-color .16s ease}
+  :is(header,main,dialog) button:active:not(:disabled){scale:.982}
+ }
+ @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  button.ticket:hover{translate:0 -4px;box-shadow:0 10px 22px #120c2035}
+  .calendar-day[data-filled=true]:hover .calendar-day-number{scale:1.12}
+  .calendar-day-number{transition:scale .16s ease}
+ }
+ @media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+ }
+</style>
+

@@ -1,0 +1,1 @@
+window.TICKET_ALBUM_GOOGLE_CLIENT_ID = "";
