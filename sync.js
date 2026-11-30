@@ -58,7 +58,13 @@ let driveSession=null, driveWork=null, driveTimer, driveMessage='票簿儲存在
 async function driveRequest(session,path,options={}){
  const response=await fetch('https://www.googleapis.com'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+session.token}});
  if(response.status===401){if(driveSession===session)driveSession=null;throw Error('Google 授權已到期，請重新連線。')}
- if(!response.ok)throw Error('Google Drive 暫時無法同步（'+response.status+'）。');
+ if(!response.ok){
+  const data=await response.json().catch(()=>null);
+  const reason=data?.error?.errors?.[0]?.reason||data?.error?.status||'';
+  const messages={accessNotConfigured:'Google Drive API 尚未啟用。',SERVICE_DISABLED:'Google Drive API 尚未啟用。',insufficientPermissions:'Google Drive 權限不足，請重新授權。',storageQuotaExceeded:'Google Drive 空間不足。',rateLimitExceeded:'同步請求過於頻繁，請稍後再試。'};
+  const operation=options.method?'寫入':path.includes('alt=media')?'讀取':'查找';
+  throw Error(messages[reason]||('Google Drive '+operation+'失敗（HTTP '+response.status+(reason?'／'+reason:'')+'）。'));
+ }
  return response.json();
 }
 function driveStatus(message){
@@ -68,18 +74,32 @@ function driveStatus(message){
 }
 function syncAlbum(){
  if(!driveSession)return Promise.resolve();
+ if(Date.now()>=driveSession.expires){driveSession=null;driveStatus('Google 授權已到期，請重新登入。');return Promise.resolve()}
  if(driveWork)return driveWork;
  const session=driveSession;
  driveWork=(async()=>{
   driveStatus('正在同步至個人 Google Drive…');
-  const params=new URLSearchParams({spaces:'appDataFolder',q:"name = '"+driveName+"' and trashed = false",fields:'files(id),nextPageToken',pageSize:'2'});
-  const found=await driveRequest(session,'/drive/v3/files?'+params);
-  if(found.files.length>1||found.nextPageToken)throw Error('發現多份雲端票簿，已暫停同步以保留資料。');
-  const id=found.files[0]?.id;
+  const params=new URLSearchParams({spaces:'appDataFolder',q:"name = '"+driveName+"'",fields:'files(id,createdTime),nextPageToken',pageSize:'100'});
+  const files=[];
+  do{
+   const page=await driveRequest(session,'/drive/v3/files?'+params);
+   files.push(...(page.files||[]));
+   if(!page.nextPageToken)break;
+   params.set('pageToken',page.nextPageToken);
+  }while(true);
+  files.sort((a,b)=>(a.createdTime||'').localeCompare(b.createdTime||'')||a.id.localeCompare(b.id));
+  const id=files[0]?.id;
   const remote=id?await driveRequest(session,'/drive/v3/files/'+encodeURIComponent(id)+'?alt=media'):emptyAlbum();
-  if(!Array.isArray(remote.tickets)||!remote.settings||typeof remote.settings!=='object')throw Error('雲端票簿格式無法讀取。');
+  const valid=a=>Array.isArray(a?.tickets)&&a.settings&&typeof a.settings==='object'&&!Array.isArray(a.settings);
+  if(!valid(remote))throw Error('雲端票簿格式無法讀取。');
+  let recovered=remote;
+  for(const file of files.slice(1)){
+   const copy=await driveRequest(session,'/drive/v3/files/'+encodeURIComponent(file.id)+'?alt=media');
+   if(!valid(copy))throw Error('其中一份雲端票簿格式無法讀取，原始資料已保留。');
+   recovered=mergeAlbums(emptyAlbum(),recovered,copy).album;
+  }
   if(driveSession!==session)return;
-  const local=deviceAlbum(),baseline=session.baseline||emptyAlbum(),{album}=mergeAlbums(baseline,local,remote);
+  const local=deviceAlbum(),baseline=session.baseline||emptyAlbum(),{album}=mergeAlbums(baseline,local,recovered);
   if(!sameValue(album,remote)||!id){
    const boundary='ticket-album-'+crypto.randomUUID();
    const metadata={name:driveName,mimeType:'application/json',...(!id?{parents:['appDataFolder']}:{})};
@@ -90,6 +110,9 @@ function syncAlbum(){
   const latest=deviceAlbum();
   applySyncedAlbum(mergeAlbums(local,latest,album).album);
   session.baseline=album;
+  for(const file of files.slice(1)){
+   await driveRequest(session,'/drive/v3/files/'+encodeURIComponent(file.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:driveName+'.recovered-'+file.id})});
+  }
   driveStatus('已同步至 Google Drive · '+new Date().toLocaleTimeString('zh-TW'));
   if(!sameValue(local,latest))queueDriveSync();
  })().catch(error=>driveStatus(error.message+' 本機票根仍可使用。')).finally(()=>{driveWork=null});
@@ -105,10 +128,11 @@ function cloudSettings(body){
   const id=window.TICKET_ALBUM_GOOGLE_CLIENT_ID;
   if(!id){driveStatus('管理者尚未設定 Google OAuth Client ID。');return}
   if(!window.google?.accounts?.oauth2){driveStatus('Google 登入元件尚未載入，請確認網路後重試。');return}
-  if(driveSession||driveWork)return;
+  if(driveWork){driveStatus('正在同步，請稍候。');return}
+  if(driveSession&&Date.now()<driveSession.expires){syncAlbum();return}
   google.accounts.oauth2.initTokenClient({client_id:id,scope:driveScope,callback:response=>{
    if(response.error||!response.access_token||!google.accounts.oauth2.hasGrantedAllScopes(response,driveScope)){driveStatus('未取得 Google Drive 同步授權。');return}
-   driveSession={token:response.access_token};syncAlbum();
+   driveSession={token:response.access_token,expires:Date.now()+Math.max(1,(Number(response.expires_in)||3600)-30)*1000,baseline:null};syncAlbum();
   },error_callback:()=>driveStatus('Google 登入視窗已關閉或遭到阻擋。')}).requestAccessToken({prompt:'select_account'});
  });
  body.append(heading,el('p','連線後會合併此裝置的票根與你選取的 Google Drive 票簿。共用裝置請先確認票根歸屬。'),connect,button('立即同步',()=>driveSession?syncAlbum():driveStatus('請先使用 Google 登入。')),button('中斷 Google 同步',()=>{
