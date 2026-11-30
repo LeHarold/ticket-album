@@ -197,7 +197,7 @@ function filter(label,values,current,action){
  for(const [value,title] of values){const option=el('option',title);option.value=value;select.append(option)}
  select.value=current;select.onchange=()=>action(select.value);field.append(select);return field;
 }
-function open(title){$('panelTitle').textContent=title;$('body').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('body')}
+function openAlbumDialog(title){$('panelTitle').textContent=title;$('body').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('body')}
 const panel=$('panel');
 function outsidePanel(event){
  if(event.target!==panel)return false;
@@ -314,7 +314,7 @@ function card(t,interactive=true){
  return b;
 }
 function detail(t){
- const body=open(ticketTitle(t));
+ const body=openAlbumDialog(ticketTitle(t));
  body.append(card(t,false));
  if(t.status)body.append(el('p',t.status,'muted'));
  const tools=el('div',null,'editor-actions');
@@ -352,7 +352,7 @@ function detail(t){
  body.append(field,gallery,saveNote,saved);showMedia();
 }
 function settings(){
- const body=open('設定');
+ const body=openAlbumDialog('設定');
  body.append(filter('導覽語言',[['zh','繁體中文'],['en','English']],englishNav()?'en':'zh',v=>{write('album-nav-language',v);applyNavLanguage();render()}));
  const choices={origin:'只放出發地',destination:'只放抵達地',both:'兩地都顯示'};
  for(const [value,label] of Object.entries(choices)){
@@ -392,7 +392,7 @@ function ticketTrashChange(id,deleting){
  syncAlbum();
 }
 function trashSettings(){
- const body=open('垃圾桶');
+ const body=openAlbumDialog('垃圾桶');
  const now=Date.now();
  body.append(el('p','票根移到垃圾桶後，可在 30 天內還原。','muted'));
  const list=tickets.filter(t=>t.deletedAt&&trashRemaining(t,now)>0).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
@@ -480,7 +480,7 @@ function backgroundSettings(body){
  drawColors();
 }
 function journeys(selected){
- const body=open(selected||'旅程回顧');
+ const body=openAlbumDialog(selected||'旅程回顧');
  if(!selected)body.append(button('手動組合旅程',manualTrip),button('搭乘統計',albumStats),button('旅程建議',suggestTrips),button('年度時光回顧',yearReview));
  const names=[...new Set(activeTickets().map(t=>t.trip).filter(Boolean))];
  for(const name of selected?[selected]:names){
@@ -494,7 +494,7 @@ function journeys(selected){
  }
 }
 function bulkTickets(){
- const body=open('批次整理'),list=el('div',null,'batch'),value=el('input'),status=el('p');
+ const body=openAlbumDialog('批次整理'),list=el('div',null,'batch'),value=el('input'),status=el('p');
  value.placeholder='輸入標籤、旅程名稱，或收藏地區';value.setAttribute('aria-label','套用的內容');
  const entries=visibleTickets.filter(t=>t.id>5).map(t=>{
   const box=el('input');box.type='checkbox';const label=el('label');label.append(box,' '+t.date+' · '+ticketTitle(t));list.append(label);return [box,t.id];
@@ -526,7 +526,7 @@ function bulkTickets(){
  }),button('加入標籤',()=>apply('tags')),button('加入旅程',()=>apply('trip')),button('補齊抵達地區',()=>apply('destination')),button('移入垃圾桶',()=>apply('trash')),status);
 }
 function albumStats(){
- const body=open('搭乘統計'),rows=activeTickets().filter(t=>t.id>5),result=el('div');
+ const body=openAlbumDialog('搭乘統計'),rows=activeTickets().filter(t=>t.id>5),result=el('div');
  const years=[...new Set(rows.map(t=>t.date.slice(0,4)))].sort().reverse();
  function draw(year){
   const counts=new Map(),cities=new Map(),spending=new Map(),selected=rows.filter(t=>!year||t.date.startsWith(year+'-'));
@@ -548,7 +548,7 @@ function albumStats(){
  body.append(filter('年份',[['','全部年份'],...years.map(y=>[y,y])],'',draw),result);draw('');
 }
 function manualTrip(){
- const body=open('手動組合旅程'),name=el('input'),list=el('div',null,'batch'),status=el('p');
+ const body=openAlbumDialog('手動組合旅程'),name=el('input'),list=el('div',null,'batch'),status=el('p');
  name.placeholder='例如 2026 關西秋旅';name.setAttribute('aria-label','旅程名稱');
  const picks=activeTickets().filter(t=>t.id>5).map(t=>{
   const check=el('input');check.type='checkbox';const label=el('label');
@@ -561,7 +561,7 @@ function manualTrip(){
  }),status);
 }
 function suggestTrips(){
- const body=open('旅程建議'),groups=new Map();
+ const body=openAlbumDialog('旅程建議'),groups=new Map();
  const pool=activeTickets().filter(t=>t.id>5&&!t.trip).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  for(const t of pool){if(!groups.has(t.date))groups.set(t.date,[]);groups.get(t.date).push(t)}
  for(const [date,day] of groups){
@@ -581,7 +581,7 @@ function suggestTrips(){
  if(!body.children.length)body.append(el('p','目前沒有起迄站相接的同日票根。'));
 }
 function yearReview(){
- const body=open('年度時光回顧'),panel=el('div');
+ const body=openAlbumDialog('年度時光回顧'),panel=el('div');
  const rows=activeTickets().filter(t=>t.id>5),years=[...new Set(rows.map(t=>t.date.slice(0,4)))].sort().reverse();
  if(!years.length){body.append(el('p','收藏第一張票後即可回顧。'));return}
  function draw(year){
@@ -604,7 +604,7 @@ function yearReview(){
  body.append(filter('年份',years.map(y=>[y,y]),years[0],draw),panel);draw(years[0]);
 }
 function pendingPlaces(){
- const body=open('待整理地區'),list=el('div'),status=el('p');
+ const body=openAlbumDialog('待整理地區'),list=el('div'),status=el('p');
  status.setAttribute('role','status');
  const pending=activeTickets().filter(t=>t.id>5&&['origin','destination'].some(side=>(t[side]||t[side+'Country']||(side==='origin'?t.from:t.to))&&(!t[side]||!t[side+'Country'])));
  for(const t of pending){
@@ -647,13 +647,13 @@ function pendingPlaces(){
  if(pending.length)body.append(fill,status,list);else body.append(el('p','目前沒有需要補齊的地區。'));
 }
 function add(){
- const body=open('新增票根');
+ const body=openAlbumDialog('新增票根');
  const next=button('手動填寫',()=>editor(''));
  const upload=el('input');upload.type='file';upload.accept='image/*';
  const label=el('label','選擇票券照片或交易截圖');label.append(upload);
  upload.onchange=()=>{
   const file=upload.files[0];if(!file)return;
-  const url=URL.createObjectURL(file),screen=open('從照片或截圖建立票根'),status=el('p');
+  const url=URL.createObjectURL(file),screen=openAlbumDialog('從照片或截圖建立票根'),status=el('p');
   const picture=el('img');picture.src=url;picture.alt='待辨識的票券';picture.className='poster-preview';
   const scan=button('自動辨識',async()=>{
    scan.disabled=true;
@@ -667,8 +667,8 @@ function add(){
      const description=['第 '+(i+1)+' 筆',draft.date,draft.from,draft.to,dollars(draft),missing.length?'待核對 '+missing.join('、'):''].filter(Boolean).join(' · ');
      const draftKey='ocr:'+file.name+':'+file.lastModified+':'+file.size+':'+i;
      const choice=button(description,()=>editor(url,draft,null,draftKey,()=>{
-      choice.disabled=true;choice.append(' · 已收藏');open('核對辨識結果').append(list,review);
-     },()=>open('核對辨識結果').append(list,review)));
+      choice.disabled=true;choice.append(' · 已收藏');openAlbumDialog('核對辨識結果').append(list,review);
+     },()=>openAlbumDialog('核對辨識結果').append(list,review)));
      list.append(choice,el('br'));
     }
     const review=el('details');review.append(el('summary','辨識原文'),el('p',raw));
@@ -680,7 +680,7 @@ function add(){
  body.append(next,button('匯入 Excel／CSV／TSV',importDialog),label);
 }
 function importDialog(){
- const body=open('匯入票根'),file=el('input'),preview=el('div');
+ const body=openAlbumDialog('匯入票根'),file=el('input'),preview=el('div');
  file.type='file';file.accept='.xlsx,.csv,.tsv';
  const label=el('label','選擇 Excel（.xlsx）、CSV 或 TSV');label.append(file);
  body.append(el('p','必填：日期，以及起站、迄站或金額其中一項。日期可用 YYYY-MM-DD，金額填數字。選填：交通工具、車次、票數、付款狀態。'),button('下載 CSV 範本',()=>{
@@ -731,7 +731,7 @@ function importDialog(){
    try{localStorage.setItem('album-preview-tickets',JSON.stringify(updated))}
    catch{preview.prepend(el('p','瀏覽器無法儲存，請先確認儲存空間。'));return}
    tickets=updated;country='';region='';render();window.dispatchEvent(new Event('album-local-change'));
-   open('匯入完成').append(el('p','已收藏 '+added.length+' 筆票根。'));
+   openAlbumDialog('匯入完成').append(el('p','已收藏 '+added.length+' 筆票根。'));
   });
   for(const t of records){
    const choice=el('label'),check=el('input');check.type='checkbox';
@@ -803,7 +803,7 @@ function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null)
  const storageKey='album-editor-draft:'+(original?.id??(draftKey||'new'));
  const recovered=read(storageKey,null);
  if(recovered)draft={...draft,...recovered};
- const body=open(original?'編輯票根':url?'確認票根內容':'新增票根'),form=el('form',null,'ticket-editor'),inputs={},labels={};
+ const body=openAlbumDialog(original?'編輯票根':url?'確認票根內容':'新增票根'),form=el('form',null,'ticket-editor'),inputs={},labels={};
  const locationState=structuredClone(draft.locationSource||{});
  if(url){const box=el('div',null,'media'),img=el('img');img.src=url;img.alt='待整理的票券圖片';box.append(img);body.append(box)}
  const fields=[['kind','票種','select'],['transportName','交通工具名稱','text'],['title','票名／片名','text'],['date','日期','date'],['time','時間','time'],['from','起站','text'],['to','迄站','text'],['originCountry','出發國家','text'],['origin','出發地區','text'],['destinationCountry','收藏國家','text'],['destination','收藏地區','text'],['code','車次、班號或來源','text'],['venue','場地','text'],['seat','座位','text'],['amount','金額','number'],['currency','幣別','text'],['trip','旅程名稱','text'],['tags','標籤（以逗號分隔）','text'],['caption','票面短句','text'],['template','票面樣式','select'],['paper','紙色','color'],['ink','印字色','color']];
