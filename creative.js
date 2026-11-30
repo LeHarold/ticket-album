@@ -122,13 +122,13 @@ function calendar(body){
   title.textContent=new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z'));
   const rows=activeTickets().filter(t=>t.date.startsWith(month+'-')).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const previous=button('‹',()=>changeMonth(-1)),next=button('›',()=>changeMonth(1));
-  previous.setAttribute('aria-label','Previous month');next.setAttribute('aria-label','Next month');
+  previous.setAttribute('aria-label',navText('上個月','Previous month'));next.setAttribute('aria-label',navText('下個月','Next month'));
   const dates=[...new Set([month,...months])].sort().reverse();
   const picker=filter('跳到月份',dates.map(m=>[m,m]),month,m=>{month=m;draw()}).querySelector('select');
-  picker.setAttribute('aria-label','Jump to month');
+  picker.setAttribute('aria-label',navText('跳至月份','Jump to month'));
   const navigation=el('div',null,'calendar-navigation');navigation.append(previous,picker,next);
   controls.lang='en';
-  controls.replaceChildren(navigation,button('Export Poster',()=>poster(rows,month+' 票根回顧')));
+  controls.replaceChildren(navigation,button(navText('匯出海報','Export Poster'),()=>poster(rows,month+' 票根回顧')));
   const first=new Date(month+'-01T00:00:00Z');
   const days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   const grid=el('div',null,'calendar-board');
@@ -170,7 +170,7 @@ function loadTicketImage(url){
  }));
  return imageCache.get(url);
 }
-async function ticketPNG(rows,title,columns){
+async function ticketPNG(rows,title,columns,options={}){
  const width=590,height=225,gap=22,padding=32,header=title?72:0;
  const canvas=el('canvas');
  canvas.width=(padding*2+columns*width+(columns-1)*gap)*2;
@@ -191,12 +191,30 @@ async function ticketPNG(rows,title,columns){
    const scale=Math.max(112/img.width,height/img.height);
    ctx.drawImage(img,x+(112-img.width*scale)/2,y+(height-img.height*scale)/2,img.width*scale,img.height*scale);ctx.restore();
   }
-  ctx.fillStyle=t.template&&t.template!=='classic'?t.ink||ink:ink;
+  if(options.native&&(!t.template||t.template==='classic')){
+   ctx.save();ctx.beginPath();ctx.roundRect(x,y,width,height,12);ctx.clip();
+   if(t.kind==='台鐵'){
+    ctx.strokeStyle='#2d746424';ctx.lineWidth=2;
+    for(let stripe=-height;stripe<width;stripe+=21){ctx.beginPath();ctx.moveTo(x+stripe,y+height);ctx.lineTo(x+stripe+height,y);ctx.stroke()}
+   }
+   if(t.kind==='高鐵'){ctx.fillStyle='#db651f';ctx.fillRect(x,y,width,50)}
+   if(t.kind==='飛機'){ctx.fillStyle='#d1e3c9';ctx.fillRect(x+width-84,y,84,height)}
+   ctx.restore();
+  }
+  ctx.fillStyle=options.native&&t.kind==='高鐵'&&(!t.template||t.template==='classic')?'#1e150d':t.template&&t.template!=='classic'?t.ink||ink:ink;
   ctx.font='bold 20px system-ui';ctx.fillText(transportLabel(t),x+24+ox,y+37,width-48-ox);
   ctx.font='bold 39px system-ui';ctx.fillText(ticketTitle(t),x+24+ox,y+111,width-48-ox);
   ctx.font='19px system-ui';ctx.fillText([t.date,t.time,t.code,t.seat].filter(Boolean).join('  ·  '),x+24+ox,y+147,width-48-ox);
   ctx.strokeStyle=ctx.fillStyle;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(x+24+ox,y+166);ctx.lineTo(x+width-24,y+166);ctx.stroke();ctx.setLineDash([]);
   ctx.fillText([t.caption,dollars(t)].filter(Boolean).join('  ·  '),x+24+ox,y+200,width-48-ox);
+ }
+ if(options.ratio){
+  const [w,h]=options.ratio.split(':').map(Number);
+  const unit=Math.ceil(Math.max(canvas.width/w,canvas.height/h));
+  const output=el('canvas');output.width=w*unit;output.height=h*unit;
+  const out=output.getContext('2d');out.fillStyle='#211a2e';out.fillRect(0,0,output.width,output.height);
+  out.drawImage(canvas,(output.width-canvas.width)/2,(output.height-canvas.height)/2);
+  return new Promise(resolve=>output.toBlob(resolve,'image/png'));
  }
  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
@@ -207,7 +225,7 @@ async function poster(rows,title='票根海報'){
  if(rows.length>30)body.append(el('p','每張海報最多排 30 筆，依日期分頁。'));
  const pages=Array.from({length:Math.ceil(rows.length/30)},(_,i)=>rows.slice(i*30,i*30+30));
  const picture=el('img',null,'poster-preview');picture.alt='票根圖片預覽';
- let idx=0,url='',blob=null,revision=0;
+ let idx=0,url='',blob=null,revision=0,ratio='',native=true,privateFields=false;
  const save=button('下載高清 PNG',()=>{
   if(!url)return;
   const link=el('a');link.href=url;link.download=(title||'票根')+(pages.length>1?'-'+(idx+1):'')+'.png';link.click();
@@ -216,10 +234,15 @@ async function poster(rows,title='票根海報'){
   const file=new File([blob],(title||'票根')+'.png',{type:'image/png'});
   try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')status.textContent='無法開啟分享，請先下載圖片。'}
  });
+ body.append(filter('票面',[['native','原票風格'],['simple','簡約分享卡']],'native',v=>{native=v==='native';update()}),
+ filter('圖片比例',[['','自動'],['9:16','9:16 限時動態'],['4:5','4:5 貼文'],['16:9','16:9 橫式']],'',v=>{ratio=v;update()}));
+ const privacy=el('label'),hide=el('input');hide.type='checkbox';hide.onchange=()=>{privateFields=hide.checked;update()};privacy.append(hide,' 隱藏座位、票價與封面照片');body.append(privacy);
  const update=async()=>{
   const rev=++revision;blob=null;save.disabled=true;share.hidden=true;status.textContent='正在排版…';
   try{
-   const next=await ticketPNG(pages[idx],title,Math.min(pages[idx].length,3));
+   const page=privateFields?pages[idx].map(t=>({...t,seat:'',amount:'',cover:''})):pages[idx];
+   const columns=ratio==='9:16'?1:Math.min(page.length,3);
+   const next=await ticketPNG(page,title,columns,{native,ratio});
    if(rev!==revision)return;
    if(!next)throw Error('無法產生圖片。');
    blob=next;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
