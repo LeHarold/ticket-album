@@ -51,7 +51,7 @@ function calendarPreview(ticket,observer){
  return frame;
 }
 function calendarDayTickets(date,rows){
- const body=open(date+' 的票根');
+ const body=openAlbumDialog(date+' 的票根');
  if(!rows.length){body.append(el('p','這天沒有收藏的票根。'));return}
  const list=el('div',null,'calendar-day-list');
  for(const ticket of rows){
@@ -219,7 +219,7 @@ async function ticketPNG(rows,title,columns,options={}){
  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
 async function poster(rows,title='票根海報'){
- const body=open(title||'匯出票根');
+ const body=openAlbumDialog(title||'匯出票根');
  if(!rows.length){body.append(el('p','這裡還沒有票根。'));return}
  const status=el('p');status.setAttribute('role','status');
  if(rows.length>30)body.append(el('p','每張海報最多排 30 筆，依日期分頁。'));
