@@ -515,7 +515,15 @@ function bulkTickets(){
    status.textContent='已套用變更。';
   }catch{status.textContent='無法儲存。'}
  }
- body.append(list,value,button('加入標籤',()=>apply('tags')),button('加入旅程',()=>apply('trip')),button('補齊抵達地區',()=>apply('destination')),button('移入垃圾桶',()=>apply('trash')),status);
+ body.append(list,value,button('匯出選取票根 CSV',()=>{
+  const ids=new Set(entries.filter(([box])=>box.checked).map(([,id])=>id));
+  const rows=activeTickets().filter(t=>ids.has(t.id));
+  if(!rows.length){status.textContent='請先勾選票根。';return}
+  const csvCell=value=>{const raw=String(value??'');return '"'+(/^[=+@\-\t\r]/.test(raw)?"'"+raw:raw).replaceAll('"','""')+'"'};
+  const lines=[['日期','起站','迄站','交通工具','金額','幣別','標籤','旅程名稱'],...rows.map(t=>[t.date,t.from,t.to,transportLabel(t),t.amount,t.currency,t.tags,t.trip])];
+  const url=URL.createObjectURL(new Blob(['\uFEFF',lines.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link=el('a');link.href=url;link.download='選取票根.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }),button('加入標籤',()=>apply('tags')),button('加入旅程',()=>apply('trip')),button('補齊抵達地區',()=>apply('destination')),button('移入垃圾桶',()=>apply('trash')),status);
 }
 function albumStats(){
  const body=open('搭乘統計'),rows=activeTickets().filter(t=>t.id>5),result=el('div');
