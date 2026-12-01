@@ -27,7 +27,7 @@ function placeCandidates(features,kind){
   :['台鐵','高鐵','捷運'].includes(kind)?p.category==='railway'&&['station','halt','tram_stop'].includes(p.type)
   :kind==='公車'?p.category==='highway'&&p.type==='bus_stop'||p.category==='amenity'&&p.type==='bus_station':true;
  const transport=parsed.filter(matches);
- const values=transport.length?transport:parsed;
+ const values=['台鐵','高鐵','捷運','飛機'].includes(kind)?transport:transport.length?transport:parsed;
  const keys=new Set();
  return values.filter(p=>{
   const key=[normalizePlaceName(p.name),p.country,p.region].join('|');
