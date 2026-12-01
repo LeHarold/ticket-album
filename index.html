@@ -314,18 +314,37 @@ function card(t,interactive=true){
  if(dollars(t))foot.append(el('span',dollars(t)));
  if(t.kind==='捷運')b.append(el('span','捷運','token'));
  b.append(top,route,foot);
+ if(t.stampData?.label){const stamp=el('span',t.stampData.label+' · '+t.date,'souvenir-stamp');stamp.dataset.shape=t.stampData.shape;b.append(stamp)}
  if(t.kind==='飛機'&&t.code)b.append(el('span',t.code,'boarding-stub'));
  if(t.id<=5)b.append(el('span','Sample · 示範票根','ticket-caption'));
  if(t.caption)b.append(el('span',t.caption,'ticket-caption'));
  decorateTicket(b,t);
  return b;
 }
+function ticketMemory(t){
+ const box=el('section',null,'memory-ticket'),front=el('div'),back=el('div',null,'memory-back');
+ front.append(card(t,false));back.hidden=true;back.append(el('h3','票根背面'),el('p',t.note||'還沒有旅途筆記。'));
+ for(const item of (t.attachments||[]).filter(a=>a.type.startsWith('image/')).slice(0,3)){const img=el('img');img.src=item.url;img.alt=item.name||'旅途照片';back.append(img)}
+ const flip=button('翻到背面',()=>{
+  front.hidden=!front.hidden;back.hidden=!back.hidden;flip.textContent=back.hidden?'翻到背面':'翻回票面';flip.setAttribute('aria-pressed',String(!back.hidden));
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)(back.hidden?front:back).animate([{transform:'perspective(700px) rotateY(-65deg)',opacity:.25},{transform:'none',opacity:1}],{duration:260});
+ });flip.setAttribute('aria-pressed','false');
+ box.append(front,back,flip);return box;
+}
+function stampStudio(t){
+ const body=openAlbumDialog('紀念章'),shape=el('select'),label=el('input'),status=el('p');
+ for(const [value,text] of [['round','圓形郵戳'],['square','方形郵戳']]){const option=el('option',text);option.value=value;shape.append(option)}
+ label.maxLength=28;label.value=t.to||t.venue||ticketTitle(t);label.setAttribute('aria-label','印章文字');shape.setAttribute('aria-label','印章形狀');
+ const preview=el('div');const draw=()=>preview.replaceChildren(card({...t,stampData:{label:label.value,shape:shape.value}},false));label.oninput=draw;shape.onchange=draw;
+ function save(stampData){try{const updated={...t,stampData};persistTickets(read('album-preview-tickets',tickets).map(row=>row.id===t.id&&!row.deletedAt?{...row,stampData}:row));detail(updated)}catch{status.textContent='無法儲存紀念章。'}}
+ body.append(label,shape,preview,button('套用紀念章',()=>save({label:label.value.trim(),shape:shape.value})),button('移除紀念章',()=>save(null)),status);draw();
+}
 function detail(t){
  const body=openAlbumDialog(ticketTitle(t));
- body.append(card(t,false));
+ body.append(ticketMemory(t));
  if(t.status)body.append(el('p',t.status,'muted'));
  const tools=el('div',null,'editor-actions');
- tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('匯出／分享',()=>poster([t],'')),dangerButton('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
+ tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('紀念章',()=>stampStudio(t)),button('匯出／分享',()=>poster([t],'')),dangerButton('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
  body.append(tools);
  if(t.trip)body.append(button('查看旅程 · '+t.trip,()=>journeys(t.trip)));
  const note=el('textarea');note.setAttribute('aria-label','旅途筆記');note.value=t.note||'';
@@ -387,7 +406,7 @@ function ticketTrashChange(id,deleting){
  const latest=read('album-preview-tickets',tickets);
  const ticket=latest.find(t=>t.id===id);
  if(!ticket)return;
- if(!deleting&&(!ticket.deletedAt||!(trashRemaining(ticket)>0))){tickets=latest;trashSettings();return}
+ if(!deleting&&(!ticket.deletedAt||ticket.purgedAt||!(trashRemaining(ticket)>0))){tickets=latest;trashSettings();return}
  if(deleting&&ticket.deletedAt)return;
  const next=latest.map(t=>t.id===id?{...t,deletedAt:deleting?new Date().toISOString():null}:t);
  try{localStorage.setItem('album-preview-tickets',JSON.stringify(next))}
@@ -404,15 +423,25 @@ function ticketTrashChange(id,deleting){
  }else trashSettings();
  syncAlbum();
 }
+function purgeTrash(ids){
+ if(!confirm('永久刪除 '+ids.size+' 張票根？此操作無法復原。'))return;
+ try{
+  const now=new Date().toISOString();
+  persistTickets(read('album-preview-tickets',tickets).map(t=>ids.has(t.id)&&t.deletedAt?{id:t.id,deletedAt:t.deletedAt,purgedAt:now}:t));
+  for(const id of ids)localStorage.removeItem('album-editor-draft:'+id);
+  trashSettings();
+ }catch{document.getElementById('body').append(el('p','無法儲存刪除結果，請重試。'))}
+}
 function trashSettings(){
  const body=openAlbumDialog('垃圾桶');
  const now=Date.now();
  body.append(el('p','票根移到垃圾桶後，可在 30 天內還原。','muted'));
- const list=tickets.filter(t=>t.deletedAt&&trashRemaining(t,now)>0).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
+ const list=tickets.filter(t=>t.deletedAt&&!t.purgedAt&&trashRemaining(t,now)>0).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
  if(!list.length){body.append(el('p','垃圾桶是空的。'));return}
+ body.append(dangerButton('清空垃圾桶',()=>purgeTrash(new Set(list.map(t=>t.id)))));
  for(const ticket of list){
   const row=el('div');
-  row.append(el('p',ticket.date+' · '+ticketTitle(ticket)+' · 剩餘 '+Math.ceil(trashRemaining(ticket,now)/86400000)+' 天'),button('還原票根',()=>ticketTrashChange(ticket.id,false)));
+  row.append(el('p',ticket.date+' · '+ticketTitle(ticket)+' · 剩餘 '+Math.ceil(trashRemaining(ticket,now)/86400000)+' 天'),button('還原票根',()=>ticketTrashChange(ticket.id,false)),dangerButton('永久刪除',()=>purgeTrash(new Set([ticket.id]))));
   body.append(row);
  }
 }
@@ -421,7 +450,7 @@ function backupSettings(body){
  const status=el('p');status.setAttribute('role','status');
  const load=el('input');load.type='file';load.accept='.json,application/json';load.hidden=true;
  const download=button('匯出備份',()=>{
-  const data={format:'ticket-album-v1',tickets:tickets.filter(t=>t.id>5),settings:{placement,columns,sort,background,savedColors,customTransports:read('album-custom-transports',[])}};
+  const data={format:'ticket-album-v1',tickets:tickets.filter(t=>t.id>5&&!t.purgedAt),settings:{placement,columns,sort,background,savedColors,customTransports:read('album-custom-transports',[])}};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
   const a=el('a');a.href=url;a.download='ticket-album-backup-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -492,8 +521,23 @@ function backgroundSettings(body){
  body.append(el('h3','頁面背景顏色'),palette,custom,status);
  drawColors();
 }
+function tripReceipt(name){
+ const rows=activeTickets().filter(t=>t.trip===name).sort((a,b)=>a.date.localeCompare(b.date));
+ const body=openAlbumDialog('旅程收據長圖'),preview=el('img',null,'poster-preview');preview.alt='旅程收據預覽';
+ const pages=Array.from({length:Math.ceil(rows.length/70)},(_,i)=>rows.slice(i*70,(i+1)*70));
+ if(!pages.length){body.append(el('p','此旅程沒有可匯出的票根。'));return}
+ function draw(index){
+  const page=pages[Number(index)],canvas=el('canvas');canvas.width=720;canvas.height=160+page.length*72;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#f8edcf';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#322a24';
+  ctx.font='bold 32px monospace';ctx.fillText(name,30,52,660);ctx.font='18px monospace';ctx.fillText('TICKET ALBUM · '+page.length+' RECORDS',30,90,660);
+  for(const [i,t] of page.entries()){const y=135+i*72;ctx.fillText(t.date+'  '+transportLabel(t),30,y,660);ctx.font='bold 23px system-ui';ctx.fillText(ticketTitle(t),30,y+31,660);ctx.font='18px monospace'}
+  preview.src=canvas.toDataURL('image/png');
+ }
+ body.append(filter('頁次',pages.map((_,i)=>[String(i),String(i+1)]),'0',draw),preview,button('下載收據 PNG',()=>{const link=el('a');link.href=preview.src;link.download='ticket-album-trip-receipt.png';link.click()}));draw('0');
+}
 function journeys(selected){
  const body=openAlbumDialog(selected||'旅程回顧');
+ if(selected)body.append(button('匯出旅程收據長圖',()=>tripReceipt(selected)));
  if(!selected)body.append(button('手動組合旅程',manualTrip),button('搭乘統計',albumStats),button('旅程建議',suggestTrips),button('年度時光回顧',yearReview));
  const names=[...new Set(activeTickets().map(t=>t.trip).filter(Boolean))];
  for(const name of selected?[selected]:names){
@@ -666,8 +710,8 @@ function add(){
  const next=button('手動填寫',()=>editor(''));
  const upload=el('input');upload.type='file';upload.accept='image/*';
  const label=el('label','選擇票券照片或交易截圖');label.append(upload);
- upload.onchange=()=>{
-  const file=upload.files[0];if(!file)return;
+ const usePhoto=file=>{
+  if(!file||!file.type.startsWith('image/'))return;
   const url=URL.createObjectURL(file),screen=openAlbumDialog('從照片或截圖建立票根'),status=el('p');
   const picture=el('img');picture.src=url;picture.alt='待辨識的票券';picture.className='poster-preview';
   const scan=button('自動辨識',async()=>{
@@ -692,7 +736,34 @@ function add(){
   });
   screen.append(picture,scan,button('手動填寫',()=>editor(url)),status);
  };
- body.append(next,button('匯入 Excel／CSV／TSV',importDialog),label);
+ upload.onchange=()=>usePhoto(upload.files[0]);label.classList.add('image-dropzone');label.firstChild.textContent='點擊選擇或拖曳票券圖片';
+ label.ondragover=e=>{e.preventDefault();label.dataset.drag='true'};
+ label.ondragleave=()=>{delete label.dataset.drag};
+ label.ondrop=e=>{e.preventDefault();delete label.dataset.drag;usePhoto(e.dataTransfer.files[0])};
+ body.append(next,button('匯入 Excel／CSV／TSV',importDialog),button('匯入 Apple Wallet 票券',walletImport),label);
+}
+function walletImport(){
+ const body=openAlbumDialog('匯入 Apple Wallet 票券'),input=el('input'),label=el('label','選擇 .pkpass'),status=el('p');
+ input.type='file';input.accept='.pkpass,application/vnd.apple.pkpass';label.append(input);status.setAttribute('role','status');
+ input.onchange=async()=>{
+  const file=input.files[0];if(!file)return;
+  try{
+   if(file.size>15000000)throw Error('檔案過大。');
+   const readEntry=zipEntries(new Uint8Array(await file.arrayBuffer())),data=JSON.parse(await readEntry('pass.json'));
+   const style=data.boardingPass||data.eventTicket||data.generic||data.storeCard||data.coupon;
+   if(!style)throw Error('找不到可用的 Wallet 票券欄位。');
+   const fields=['primaryFields','secondaryFields','auxiliaryFields','headerFields','backFields'].flatMap(k=>style[k]||[]);
+   const find=(semantic,re)=>{const field=fields.find(f=>f.semantics?.[semantic]!=null)||fields.find(f=>re.test(String(f.key)+' '+String(f.label)));return field?.semantics?.[semantic]??field?.value??''};
+   const string=value=>typeof value==='string'||typeof value==='number'?String(value):'';
+   const date=string(data.relevantDate||data.relevantDates?.[0]?.startDate||find('departureDate',/departuredat|eventdate|日期/i)).slice(0,10);
+   const transit=style.transitType;
+   const kind=transit==='PKTransitTypeAir'?'飛機':transit==='PKTransitTypeTrain'?(/高鐵|THSR/i.test(data.organizationName||'')?'高鐵':/台鐵|臺鐵|台灣鐵路|臺灣鐵路/i.test(data.organizationName||'')?'台鐵':'其他'):transit==='PKTransitTypeBus'?'公車':data.eventTicket?'演出':'其他';
+   const color=value=>{const m=String(value||'').match(/^rgb\\(\\s*(\\d{1,3}),\\s*(\\d{1,3}),\\s*(\\d{1,3})\\s*\\)$/i);return m&&m.slice(1).every(x=>Number(x)<=255)?'#'+m.slice(1).map(x=>Number(x).toString(16).padStart(2,'0')).join(''):''};
+   const paper=color(data.backgroundColor),ink=color(data.foregroundColor);
+   editor('',{kind,date:/^\\d{4}-\\d{2}-\\d{2}$/.test(date)?date:'',from:string(find('departureLocationName',/origin|departure|起站|出發/i)),to:string(find('destinationLocationName',/destination|arrival|迄站|抵達/i)),code:string(find('flightNumber',/flight|train|車次|班機/i)),seat:string(find('seatNumber',/seat|座位/i)),title:data.boardingPass?'':string(find('eventName',/title|event|片名/i)||data.description),...(paper?{template:'minimal',paper,...(ink?{ink}:{})}:{})},null,'wallet:'+file.name+':'+file.lastModified);
+  }catch(error){status.textContent='無法讀取這張 Wallet 票券。請確認檔案並重試。'}
+ };
+ body.append(el('p','欄位會依發票方提供的資料帶入，收藏前請核對。'),label,status);
 }
 function importDialog(){
  const body=openAlbumDialog('匯入票根'),file=el('input'),preview=el('div');
@@ -1043,7 +1114,7 @@ button.ticket .ticket-route span{display:-webkit-box;-webkit-box-orient:vertical
  #albumMain .hero .chips{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
  #albumMain .hero .chips button{flex:none}
 }
-</style><style>.timeline-month{font-weight:800;list-style:none;margin-top:1.4rem}.timeline-month~li:not(.timeline-month){border-inline-start:2px solid #aa87d2;padding-inline-start:.75rem;margin-inline-start:.5rem;list-style:none}</style></html>
+</style><style>.timeline-month{font-weight:800;list-style:none;margin-top:1.4rem}.timeline-month~li:not(.timeline-month){border-inline-start:2px solid #aa87d2;padding-inline-start:.75rem;margin-inline-start:.5rem;list-style:none}</style><style>.memory-back{padding:1rem;background:#f5e9d5;color:#362b2d;border-radius:10px;white-space:pre-wrap}.memory-back img{max-width:100%;max-height:200px;object-fit:contain;border:6px solid white}.souvenir-stamp{display:inline-flex;margin:.5rem;padding:.35rem;border:2px double currentColor;border-radius:40%;font-size:.7rem;transform:rotate(-6deg)}.souvenir-stamp[data-shape=square]{border-radius:3px}.image-dropzone{border:1px dashed #ad94c5;border-radius:10px;padding:1rem;cursor:pointer}.image-dropzone[data-drag=true]{background:#594373}.image-dropzone input{display:block;margin-top:.5rem}</style></html>
 <style>.region-heading{display:flex;align-items:baseline;gap:.65rem}.region-count{font-size:.8rem;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}</style>
 <style>
  :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--theme-ink,currentColor);outline-offset:3px}
