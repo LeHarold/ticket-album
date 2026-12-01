@@ -12,6 +12,8 @@ function mergeAlbums(base,local,remote){
  const tickets=[];let conflicts=0;
  for(const id of ids){
   const b=before.get(id),l=mine.get(id),r=theirs.get(id);
+  const removed=[b,l,r].find(t=>t?.purgedAt);
+  if(removed){tickets.push({id,deletedAt:removed.deletedAt,purgedAt:removed.purgedAt});continue}
   if(sameValue(l,r)||sameValue(r,b)){if(l)tickets.push(l);continue}
   if(sameValue(l,b)){if(r)tickets.push(r);continue}
   if(!l||!r){tickets.push(l||r);conflicts++;continue}
