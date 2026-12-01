@@ -253,7 +253,7 @@ async function poster(rows,title='票根海報'){
    status.textContent=pages.length>1?'第 '+(idx+1)+'／'+pages.length+' 頁':'';
   }catch(e){if(rev===revision)status.textContent=e.message}
  };
- body.append(status,picture,save,share);
+ const actions=el('div',null,'export-actions');actions.append(save,share);body.append(status,picture,actions);
  if(pages.length>1)body.append(filter('頁次',pages.map((_,i)=>[String(i),'第 '+(i+1)+' 頁']),'0',v=>{idx=Number(v);update()}));
  await update();
 }
