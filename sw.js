@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = 'ticket-album:' + scope + ':';
-const cacheName = cachePrefix + 'v25';
+const cacheName = cachePrefix + 'v26';
 const appFiles = ['./','import.js','places.js','creative.js','pwa.js','sync.js','sync-config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const paths = new Set(appFiles.map(file => new URL(file,scope).pathname));
 const shell = scope;
