@@ -202,7 +202,7 @@ async function ticketPNG(rows,title,columns,options={}){
    ctx.restore();
   }
   ctx.fillStyle=options.native&&t.kind==='高鐵'&&(!t.template||t.template==='classic')?'#1e150d':t.template&&t.template!=='classic'?t.ink||ink:ink;
-  ctx.font='bold 20px system-ui';ctx.fillText(transportLabel(t),x+24+ox,y+37,width-48-ox);
+  ctx.font='bold 20px system-ui';ctx.fillText(options.native&&t.kind==='飛機'?'登機證 · BOARDING PASS':transportLabel(t),x+24+ox,y+37,width-48-ox);
   ctx.font='bold 39px system-ui';ctx.fillText(ticketTitle(t),x+24+ox,y+111,width-48-ox);
   ctx.font='19px system-ui';ctx.fillText([t.date,t.time,t.code,t.seat].filter(Boolean).join('  ·  '),x+24+ox,y+147,width-48-ox);
   ctx.strokeStyle=ctx.fillStyle;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(x+24+ox,y+166);ctx.lineTo(x+width-24,y+166);ctx.stroke();ctx.setLineDash([]);
@@ -228,8 +228,9 @@ async function poster(rows,title='票根海報'){
  let idx=0,url='',blob=null,revision=0,ratio='',native=true,privateFields=false;
  const save=button('下載高清 PNG',()=>{
   if(!url)return;
-  const link=el('a');link.href=url;link.download=(title||'票根')+(pages.length>1?'-'+(idx+1):'')+'.png';link.click();
+  const link=el('a');link.href=url;const first=pages[idx][0],date=first.date.replaceAll('-',''),code=(first.code||'').replace(/[^a-z0-9]/gi,'');link.download=['ticket',date,code,pages.length>1?idx+1:''].filter(Boolean).join('-')+'.png';link.click();
  });
+ save.dataset.exportPrimary='true';
  const share=button('分享圖片',async()=>{
   const file=new File([blob],(title||'票根')+'.png',{type:'image/png'});
   try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')status.textContent='無法開啟分享，請先下載圖片。'}
