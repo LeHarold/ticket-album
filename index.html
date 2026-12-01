@@ -147,7 +147,7 @@ const write=(key,value)=>{
 };
 let tickets=read('album-preview-tickets',seed),placement=read('album-preview-placement','destination'),country='',region='',kindFilter='';
 const activeTickets=()=>{
- const hasCollection=tickets.some(t=>t.id>5)&&!read('album-show-samples',false);
+ const hasCollection=tickets.some(t=>t.id>5)&&!read('album-show-samples',true);
  return tickets.filter(t=>!t.deletedAt&&(!hasCollection||t.id>5));
 };
 let columns=read('album-columns','auto'),sort=read('album-sort','newest');
@@ -167,6 +167,7 @@ function applyBackground(){
 for(const t of tickets){
  if(t.destination==='日本'&&[4,5].includes(t.id)){t.destinationCountry='日本';t.destination=t.id===4?'大阪':'兵庫'}
  if(t.origin==='日本'&&t.id===5){t.originCountry='日本';t.origin='大阪'}
+ if(t.id===4&&t.kind==='飛機'&&!t.originCountry){t.originCountry='臺灣';t.origin||='桃園'}
 }
 const ticketQuantity=t=>Number.isSafeInteger(Number(t.quantity))&&Number(t.quantity)>0?Number(t.quantity):1;
 function persistTickets(next){
@@ -272,15 +273,21 @@ function render(){
   visibleTickets=ordered.filter(t=>sections(t).some(([c,r])=>(!country||c===country)&&(!region||r===region)));
   if(albumLayout==='map'){renderFootprint($('album'),visibleTickets);return}
   const list=el(albumLayout==='timeline'?'ol':'div',null,'timeline');
-  for(const t of visibleTickets){const row=el(albumLayout==='timeline'?'li':'div');row.append(button([t.date,transportLabel(t),ticketTitle(t),dollars(t)].filter(Boolean).join(' · '),()=>detail(t)));list.append(row)}
+  let lastMonth='';
+  for(const t of visibleTickets){
+   const month=t.date.slice(0,7);
+   if(albumLayout==='timeline'&&month!==lastMonth){lastMonth=month;const heading=el('li',month,'timeline-month');list.append(heading)}
+   const row=el(albumLayout==='timeline'?'li':'div');row.append(button([t.date,transportLabel(t),ticketTitle(t),dollars(t)].filter(Boolean).join(' · '),()=>detail(t)));list.append(row)}
   $('album').append(visibleTickets.length?list:el('p','沒有符合條件的票根。'));return;
  }
  visibleTickets=[];
  const visibleIds=new Set();
- for(const c of country?[country]:countries){
+ const matchingGroups=ordered.flatMap(sections);
+ const groupedCountries=[...new Set(matchingGroups.map(([c])=>c))];
+ for(const c of country?[country]:groupedCountries){
   const section=el('section',null,'region');
   section.append(el('h2',c));
-  for(const r of region?[region]:inCountry(c)){
+  for(const r of region?[region]:[...new Set(matchingGroups.filter(([x])=>x===c).map(([,r])=>r))]){
    const rows=ordered.filter(t=>sections(t).some(([x,y])=>x===c&&y===r));
    if(!rows.length)continue;
    const grid=el('div',null,'grid');grid.dataset.cols=columns;
@@ -318,7 +325,7 @@ function detail(t){
  body.append(card(t,false));
  if(t.status)body.append(el('p',t.status,'muted'));
  const tools=el('div',null,'editor-actions');
- tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('匯出／分享',()=>poster([t],'')),button('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
+ tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('匯出／分享',()=>poster([t],'')),dangerButton('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
  body.append(tools);
  if(t.trip)body.append(button('查看旅程 · '+t.trip,()=>journeys(t.trip)));
  const note=el('textarea');note.setAttribute('aria-label','旅途筆記');note.value=t.note||'';
@@ -339,6 +346,7 @@ function detail(t){
  const saveNote=button('儲存筆記',()=>{
   const latest=read('album-preview-tickets',tickets);
   const next=latest.map(ticket=>ticket.id===t.id?{...ticket,note:note.value,attachments:items}:ticket);
+  if(!latest.some(ticket=>ticket.id===t.id)){saved.textContent='這張票根已不存在，請關閉後重試。';return}
   try{persistTickets(next);saved.textContent='已儲存於此裝置。雲端進度請查看同步狀態。'}
   catch{saved.textContent='無法儲存。請移除部分附件後重試。'}
  });
@@ -363,7 +371,7 @@ function settings(){
  body.append(filter('收藏牆欄數',[['auto','自動'],...['1','2','3','4'].map(n=>[n,n+' 欄'])],columns,v=>{columns=v;write('album-columns',v);render()}));
  body.append(filter('票根排序',[['newest','日期由新到舊'],['oldest','日期由舊到新'],['title','名稱']],sort,v=>{sort=v;write('album-sort',v);render()}));
  backgroundSettings(body);
- body.append(filter('示範票根',[['hide','有自己的票根後隱藏'],['show','保留示範票根']],read('album-show-samples',false)?'show':'hide',v=>{write('album-show-samples',v==='show');render()}),button('垃圾桶',trashSettings));
+ body.append(filter('示範票根',[['hide','有自己的票根後隱藏'],['show','保留示範票根']],read('album-show-samples',true)?'show':'hide',v=>{write('album-show-samples',v==='show');render()}),button('垃圾桶',trashSettings));
  backupSettings(body);
  appSettings(body);
  cloudSettings(body);
@@ -374,6 +382,7 @@ function duplicateTicket(ticket){
  const {id,deletedAt,transactionId,note,attachments,...draft}=ticket;
  editor('',draft,null,'duplicate:'+id);
 }
+function dangerButton(label,action){const node=button(label,action);node.classList.add('danger');return node}
 function ticketTrashChange(id,deleting){
  const latest=read('album-preview-tickets',tickets);
  const ticket=latest.find(t=>t.id===id);
@@ -387,8 +396,12 @@ function ticketTrashChange(id,deleting){
   status.setAttribute('role','alert');$('body').append(status);return;
  }
  tickets=next;render();
- if(deleting)panel.close();
- else trashSettings();
+ if(deleting){
+  panel.close();const old=document.getElementById('trashUndo');if(old)old.remove();
+  const undo=el('aside',null,'undo-notice');undo.id='trashUndo';undo.setAttribute('role','status');
+  undo.append('票根已移到垃圾桶 ',button('復原',()=>{undo.remove();ticketTrashChange(id,false)}));document.body.append(undo);
+  setTimeout(()=>undo.remove(),10000);
+ }else trashSettings();
  syncAlbum();
 }
 function trashSettings(){
@@ -410,7 +423,7 @@ function backupSettings(body){
  const download=button('匯出備份',()=>{
   const data={format:'ticket-album-v1',tickets:tickets.filter(t=>t.id>5),settings:{placement,columns,sort,background,savedColors,customTransports:read('album-custom-transports',[])}};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  const a=el('a');a.href=url;a.download='旅途票簿備份.json';a.click();
+  const a=el('a');a.href=url;a.download='ticket-album-backup-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
  load.onchange=async()=>{
@@ -496,6 +509,7 @@ function journeys(selected){
 function bulkTickets(){
  const body=openAlbumDialog('批次整理'),list=el('div',null,'batch'),value=el('input'),status=el('p');
  value.placeholder='輸入標籤、旅程名稱，或收藏地區';value.setAttribute('aria-label','套用的內容');
+ if(!visibleTickets.some(t=>t.id>5)){body.append(el('p','目前沒有符合篩選條件的正式票根。'),button('新增票根',add));return}
  const entries=visibleTickets.filter(t=>t.id>5).map(t=>{
   const box=el('input');box.type='checkbox';const label=el('label');label.append(box,' '+t.date+' · '+ticketTitle(t));list.append(label);return [box,t.id];
  });
@@ -545,6 +559,7 @@ function albumStats(){
   }
   for(const [currency,total] of spending)result.append(el('p','已記錄支出：'+currency+' '+total.toLocaleString()));
  }
+ if(!rows.length){body.append(el('p','示範票根不納入統計。收藏第一張票根後即可查看。'),button('新增票根',add));return}
  body.append(filter('年份',[['','全部年份'],...years.map(y=>[y,y])],'',draw),result);draw('');
 }
 function manualTrip(){
@@ -578,7 +593,7 @@ function suggestTrips(){
    catch{status.textContent='儲存失敗，請檢查裝置空間後重試。'}
   }),status);body.append(section);
  }
- if(!body.children.length)body.append(el('p','目前沒有起迄站相接的同日票根。'));
+ if(!body.children.length)body.append(el('p','目前沒有起迄站相接的同日正式票根。示範票根不納入旅程建議。'));
 }
 function yearReview(){
  const body=openAlbumDialog('年度時光回顧'),panel=el('div');
@@ -888,7 +903,7 @@ function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null)
  const styleOptions=el('details');styleOptions.append(el('summary','票面樣式與封面'),labels.template,labels.paper,labels.ink,labels.caption,coverLabel,button('移除封面',()=>{cover='';refresh()}));
  labels.title.after(search,result);
  const submit=el('button',original?'儲存變更':'收藏票根','primary');submit.type='submit';form.append(styleOptions,preview,submit);
- if(original)form.append(button('移到垃圾桶',()=>ticketTrashChange(original.id,true)));
+ if(original)form.append(dangerButton('移到垃圾桶',()=>ticketTrashChange(original.id,true)));
  if(back)form.append(button('返回辨識清單',back));
  if(recovered)form.append(button('捨棄草稿',()=>{localStorage.removeItem(storageKey);editor(url,original||{},original,draftKey,afterSave,back)}));
  form.onsubmit=e=>{
@@ -896,7 +911,7 @@ function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null)
   const latest=read('album-preview-tickets',tickets);
   if(original&&latest.find(t=>t.id===saved.id)?.deletedAt){saveError.textContent='這張票根已移到垃圾桶。請先還原再編輯。';return}
   if(sections(saved).some(parts=>parts.includes('待整理'))&&!confirm('缺少收藏地區。要先儲存並放入待整理嗎？'))return;
- if(!original&&!latest.some(t=>t.id>5)&&!read('album-show-samples',false))write('album-show-samples',confirm('要保留示範票根嗎？選「取消」將隱藏示範票根，可在設定重新顯示。'));
+
  const next=original?latest.map(t=>t.id===saved.id?{...saved,note:t.note,attachments:t.attachments}:t):[...latest,saved];
   try{localStorage.setItem('album-preview-tickets',JSON.stringify(next))}catch{saveError.textContent='儲存空間不足，請縮小封面後重試。';return}
   localStorage.removeItem(storageKey);
@@ -914,6 +929,10 @@ $('settingsBtn').onclick=settings;$('journeyBtn').onclick=()=>journeys();$('addB
 const reviewNav=button('待整理',pendingPlaces);reviewNav.id='reviewNav';
 const trashNav=button('垃圾桶',trashSettings);trashNav.id='trashNav';
 $('albumNav').append(reviewNav,trashNav,button('批次整理',bulkTickets));applyNavLanguage();
+const mobileNav=el('nav',null,'mobile-album-nav');mobileNav.setAttribute('aria-label','行動版導覽');
+mobileNav.append(button('收藏',()=>navigateView('album')),button('月曆',()=>navigateView('calendar')),button('＋新增',add),button('旅程',()=>journeys()),button('更多',()=>{
+ const more=openAlbumDialog('更多工具');more.append(button('設定',settings),button('垃圾桶',trashSettings),button('待整理',pendingPlaces),button('批次整理',bulkTickets),button('票根海報',()=>poster(visibleTickets)));
+}));document.body.append(mobileNav);
 $('syncIndicator').onclick=settings;
 $('calendarBtn').onclick=()=>navigateView('calendar');
 $('calendarBack').onclick=event=>{
@@ -934,6 +953,7 @@ function renderTypeFilters(){
 }
 $('ticketSearch').oninput=render;
 applyBackground();
+window.addEventListener('storage',event=>{if(event.key==='album-preview-tickets'){tickets=read(event.key,tickets);render()}});
 function showView(){
  const isCalendar=new URLSearchParams(location.search).get('view')==='calendar';
  $('albumMain').hidden=isCalendar;$('albumNav').hidden=isCalendar;
@@ -997,7 +1017,33 @@ showView();
  }
 }
 </script>
-</html>
+<style>
+#album,#album .region,#album .grid,.ticket,.ticket-head>*,
+.ticket-route>*,.ticket-foot>*,#panelTitle,#panel #body{min-width:0;overflow-wrap:anywhere}
+button.ticket .ticket-route span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#panel{padding:0;overflow-x:hidden;overscroll-behavior:contain}
+#panel>.dialog-heading{padding:12px 16px;border-bottom:1px solid #574768}
+#panel>#body,#panel>form{padding:0 16px 14px}
+#panel>.dialog-heading #closePanel{min-width:32px;min-height:32px;width:32px;height:32px;padding:0;flex:none;background:transparent;color:#fff;border-color:transparent}
+#panel>.dialog-heading #closePanel:hover{background:#4b3c60}
+#panel :is(button:not(.ticket),input:not([type=color]),textarea,select){background:#352942;color:#f8f2fc;border-color:#766286}
+#panel button:not(.ticket):hover{background:#4b3c60}
+#panel button.primary,#panel button[data-export-primary]{background:#d9b9ff;color:#251533}
+#panel button.danger{color:#ffb8c4;border-color:#da8295}
+#panel input[type=file]{border:1px dashed #a58bb6;padding:.65rem;width:100%}
+#panel .poster-preview{max-height:49vh;object-fit:contain}
+#panel :is(p,li,button,label,pre){overflow-wrap:anywhere}
+.undo-notice{position:fixed;bottom:75px;right:16px;z-index:5;padding:12px;background:#211b2b;color:#fff;border:1px solid #89739e;border-radius:10px}
+.mobile-album-nav{display:none}
+@media(max-width:600px){
+ header.site-header #albumNav{display:none}
+ .mobile-album-nav{position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;justify-content:space-around;gap:2px;padding:7px 4px max(7px,env(safe-area-inset-bottom));background:#211b2b;border-top:1px solid #655676}
+ .mobile-album-nav button{background:transparent;color:#f8f2fc;border:0;min-height:42px;padding:5px;font-size:.81rem}
+ body{padding-bottom:65px}
+ #albumMain .hero .chips{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+ #albumMain .hero .chips button{flex:none}
+}
+</style><style>.timeline-month{font-weight:800;list-style:none;margin-top:1.4rem}.timeline-month~li:not(.timeline-month){border-inline-start:2px solid #aa87d2;padding-inline-start:.75rem;margin-inline-start:.5rem;list-style:none}</style></html>
 <style>.region-heading{display:flex;align-items:baseline;gap:.65rem}.region-count{font-size:.8rem;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}</style>
 <style>
  :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--theme-ink,currentColor);outline-offset:3px}
