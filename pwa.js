@@ -30,5 +30,5 @@ function appSettings(body){
 }
 
 if('serviceWorker' in navigator&&window.isSecureContext&&['http:','https:'].includes(location.protocol)){
- navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('離線啟用失敗',error));
+ navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(error=>console.warn('離線啟用失敗',error));
 }
