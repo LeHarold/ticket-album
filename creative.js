@@ -133,7 +133,7 @@ function calendar(body){
   const days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   const grid=el('div',null,'calendar-board');
   grid.setAttribute('aria-label',month+' 月曆');
-  for(const [index,label] of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].entries()){
+  for(const [index,label] of (englishNav()?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:['日','一','二','三','四','五','六']).entries()){
    const weekday=el('span',label,'calendar-weekday');
    weekday.dataset.weekend=String(index===0||index===6);grid.append(weekday);
   }
@@ -203,7 +203,17 @@ async function ticketPNG(rows,title,columns,options={}){
   }
   ctx.fillStyle=options.native&&t.kind==='高鐵'&&(!t.template||t.template==='classic')?'#1e150d':t.template&&t.template!=='classic'?t.ink||ink:ink;
   ctx.font='bold 20px system-ui';ctx.fillText(options.native&&t.kind==='飛機'?'登機證 · BOARDING PASS':transportLabel(t),x+24+ox,y+37,width-48-ox);
-  ctx.font='bold 39px system-ui';ctx.fillText(ticketTitle(t),x+24+ox,y+111,width-48-ox);
+  ctx.font='bold 31px system-ui';
+  const maxTitleWidth=width-48-ox;
+  const lines=[''];let clipped=false;
+  for(const char of String(ticketTitle(t))){
+   const i=lines.length-1;
+   if(ctx.measureText(lines[i]+char).width<=maxTitleWidth)lines[i]+=char;
+   else if(i===0)lines.push(char);
+   else{clipped=true;break}
+  }
+  if(clipped){while(ctx.measureText(lines[1]+'…').width>maxTitleWidth&&lines[1])lines[1]=Array.from(lines[1]).slice(0,-1).join('');lines[1]+='…'}
+  lines.forEach((line,i)=>ctx.fillText(line,x+24+ox,y+(lines.length===1?111:92+i*33)));
   ctx.font='19px system-ui';ctx.fillText([t.date,t.time,t.code,t.seat].filter(Boolean).join('  ·  '),x+24+ox,y+147,width-48-ox);
   ctx.strokeStyle=ctx.fillStyle;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(x+24+ox,y+166);ctx.lineTo(x+width-24,y+166);ctx.stroke();ctx.setLineDash([]);
   ctx.fillText([t.caption,dollars(t)].filter(Boolean).join('  ·  '),x+24+ox,y+200,width-48-ox);
@@ -224,7 +234,7 @@ async function poster(rows,title='票根海報'){
  const status=el('p');status.setAttribute('role','status');
  if(rows.length>30)body.append(el('p','每張海報最多排 30 筆，依日期分頁。'));
  const pages=Array.from({length:Math.ceil(rows.length/30)},(_,i)=>rows.slice(i*30,i*30+30));
- const picture=el('img',null,'poster-preview');picture.alt='票根圖片預覽';
+ const picture=el('img',null,'poster-preview');picture.hidden=true;picture.alt='票根圖片預覽';
  let idx=0,url='',blob=null,revision=0,ratio='',native=true,privateFields=false;
  const save=button('下載高清 PNG',()=>{
   if(!url)return;
@@ -239,7 +249,7 @@ async function poster(rows,title='票根海報'){
  filter('圖片比例',[['','自動'],['9:16','9:16 限時動態'],['4:5','4:5 貼文'],['16:9','16:9 橫式']],'',v=>{ratio=v;update()}));
  const privacy=el('label'),hide=el('input');hide.type='checkbox';hide.onchange=()=>{privateFields=hide.checked;update()};privacy.append(hide,' 隱藏座位、票價與封面照片');body.append(privacy);
  const update=async()=>{
-  const rev=++revision;blob=null;save.disabled=true;share.hidden=true;status.textContent='正在排版…';
+  const rev=++revision;picture.hidden=true;blob=null;save.disabled=true;share.hidden=true;status.textContent='正在排版…';
   try{
    const page=privateFields?pages[idx].map(t=>({...t,seat:'',amount:'',cover:''})):pages[idx];
    const columns=ratio==='9:16'?1:Math.min(page.length,3);
@@ -247,7 +257,7 @@ async function poster(rows,title='票根海報'){
    if(rev!==revision)return;
    if(!next)throw Error('無法產生圖片。');
    blob=next;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
-   picture.src=url;save.disabled=false;
+   picture.src=url;picture.hidden=false;save.disabled=false;
    const file=new File([blob],'票根.png',{type:'image/png'});
    share.hidden=!navigator.canShare?.({files:[file]});
    status.textContent=pages.length>1?'第 '+(idx+1)+'／'+pages.length+' 頁':'';
@@ -282,7 +292,7 @@ async function scanTicket(file,progress){
 function ticketDrafts(text){
  const clean=text.normalize('NFKC').replace(/[ \t]+/g,' ');
  const compact=clean.replace(/\s/g,'');
- const kind=/高鐵|THSR/i.test(compact)?'高鐵':/捷運|MRT|metro/i.test(compact)?'捷運':/登機|BOARDING|FLIGHT/i.test(compact)?'飛機':/台鐵|臺鐵|臺灣鐵路|車次|自強|區間/i.test(compact)?'台鐵':/公車|客運/i.test(compact)?'公車':'其他';
+ const kind=/威秀|VIESHOW|秀泰|SHOWTIME|影城/i.test(compact)?'電影':/高鐵|THSR|T-EX/i.test(compact)?'高鐵':/捷運|MRT|metro/i.test(compact)?'捷運':/登機|BOARDING|FLIGHT/i.test(compact)?'飛機':/台鐵|臺鐵|臺灣鐵路|車次|自強|區間/i.test(compact)?'台鐵':/公車|客運/i.test(compact)?'公車':'其他';
  const dates=[...clean.matchAll(/(?:^|[^\d])((?:20\d{2}|1\d{2})\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2})/gm)];
  const blocks=dates.length>1?dates.map((m,i)=>clean.slice(m.index,i+1<dates.length?dates[i+1].index:undefined)):[clean];
  return blocks.map(block=>{
@@ -293,6 +303,10 @@ function ticketDrafts(text){
   const code=short.match(/(?:車次|班號|航班|FLIGHT)[:：]?([A-Z0-9]{2,8})/i)?.[1]||'';
  const route=block.match(/([\p{Script=Han}A-Z]{2,6})[ \t]*(?:→|➜| +至 +| +TO +)[ \t]*([\p{Script=Han}A-Z]{2,6})/u);
   const from=route?.[1]||'',to=route?.[2]||'';
-  return {kind,date:importDate(rawDate,false),time,amount,code,from,to};
+  const seat=short.match(/(?:座位|座號|SEAT)[:：]?([A-Z]{0,2}\d{1,3}[A-Z]?)/i)?.[1]||short.match(/([A-Z]|\d{1,2})排(\d{1,3})(?:號|座)/i)?.slice(1).join('-')||'';
+  const field=pattern=>block.match(pattern)?.[1]?.trim()||'';
+  const title=kind==='電影'?field(/(?:片名|電影名稱)\s*[:：]\s*([^\n\r]+)/i):'';
+  const venue=kind==='電影'?field(/(?:影城|場地)\s*[:：]\s*([^\n\r]+)/i):'';
+  return {kind,date:importDate(rawDate,false),time,amount,code,from,to,seat,title,venue};
  });
 }
