@@ -220,28 +220,47 @@ function applyNavLanguage(){
 }
 let footprintBasemap;
 function renderFootprint(target,rows){
+ const ticketList=el('ul',null,'map-ticket-list'),result=el('section',null,'footprint-result');
+ const entries=new Map();
+ for(const ticket of rows){
+  const li=el('li'),label=[ticket.date,transportLabel(ticket),ticketTitle(ticket)].filter(Boolean).join(' · ');
+  const open=button(label,()=>detail(ticket)),state=el('small','尚未定位');
+  li.append(open,state);ticketList.append(li);entries.set(ticket.id,{li,state,label});
+ }
  const status=el('p','查詢會將站名傳給 Photon。只繪出有明確座標的路線。');
  const action=button('繪製路線',async()=>{
-  action.disabled=true;const routes=[];
+  for(const old of ticketList.querySelectorAll('.map-locate'))old.remove();
+  result.replaceChildren();action.disabled=true;const routes=[],lookups=new Map();
   try{
-   const lookup=async(name,t)=>{
-    const candidates=(await searchStationPlace(name,t.kind)).filter(p=>normalizePlaceName(p.name)===normalizePlaceName(name)&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
-    const locations=new Set(candidates.map(p=>p.country+'|'+p.region));
-    return locations.size===1?candidates[0]:null;
+   const lookup=(name,t,side)=>{
+    if(!name)return Promise.resolve(null);
+    const country=t[side+'Country'],district=t[side],key=JSON.stringify([name,t.kind,country,district]);
+    if(!lookups.has(key))lookups.set(key,(async()=>{
+     const candidates=(await searchStationPlace(name,t.kind)).filter(p=>normalizePlaceName(p.name)===normalizePlaceName(name)&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
+     const matching=candidates.filter(p=>(!country||normalizePlaceName(p.country)===normalizePlaceName(country))&&(!district||normalizePlaceName(p.region)===normalizePlaceName(district)));
+     const coords=new Set(matching.map(p=>p.latitude+','+p.longitude));
+     return coords.size===1?matching[0]:null;
+    })().catch(()=>null));
+    return lookups.get(key);
    };
-   const unique=[...new Map(rows.filter(t=>t.from&&t.to).map(t=>[[t.kind,t.from,t.to].join('|'),t])).values()].slice(0,25);
-   for(const [index,t] of unique.entries()){
+   for(const [i,t] of rows.entries()){
     if(!action.isConnected)return;
-    status.textContent='查詢 '+(index+1)+'／'+unique.length;
-    const a=await lookup(t.from,t),b=await lookup(t.to,t);if(a&&b)routes.push([a,b,t.kind]);
+    status.textContent='定位票根 '+(i+1)+'／'+rows.length;
+    const from=await lookup(t.from,t,'origin');
+    if(!action.isConnected)return;
+    const to=await lookup(t.to||t.venue||t.destination,t,'destination');
+    if(!action.isConnected)return;
+    const entry=entries.get(t.id);
+    entry.state.textContent=from&&to?'已定位路線':from||to?'已定位單點':'尚未找到明確地點';
+    if(from||to)routes.push([from||to,to||from,t.kind,t]);
    }
-   if(!action.isConnected)return;
-   status.textContent='繪出 '+routes.length+' 條路線（每次最多查詢 25 條）。線段表示起迄點。';
+   status.textContent='地圖已定位 '+routes.length+'／'+rows.length+' 張票根。尚未定位的票根仍可從清單開啟。';
+   result.replaceChildren();
    if(!routes.length)return;
    const coords=routes.flatMap(([a,b])=>[a,b]),x0=Math.min(...coords.map(p=>p.longitude)),y0=Math.min(...coords.map(p=>p.latitude));
    const dx=Math.max(.1,Math.max(...coords.map(p=>p.longitude))-x0),dy=Math.max(.1,Math.max(...coords.map(p=>p.latitude))-y0);
-   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 640 330');svg.setAttribute('role','img');svg.setAttribute('aria-label','起迄站足跡圖');svg.style.cssText='width:100%;max-height:440px;background:#211b2b;border-radius:12px;color:#fff';
-   function add(tag,attrs,label){const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;svg.append(n)}
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 640 330');svg.setAttribute('role','group');svg.setAttribute('aria-label','起迄站足跡圖');svg.style.cssText='width:100%;max-height:440px;background:#211b2b;border-radius:12px;color:#fff';
+   function add(tag,attrs,label){const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;svg.append(n);return n}
    const x=p=>55+(p.longitude-x0)/dx*520,y=p=>280-(p.latitude-y0)/dy*230;
    const mapUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
    footprintBasemap||=fetch(mapUrl,{referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error('Map unavailable');return r.json()}).catch(()=>{footprintBasemap=null;return null});
@@ -257,26 +276,68 @@ function renderFootprint(target,rows){
      add('path',{d:path,fill:'#38455b',stroke:'#687892','stroke-width':.65,'fill-rule':'evenodd'});
     }
    }
-   for(const [a,b,kind] of routes){
-    if(kind==='飛機')add('path',{d:'M '+x(a)+' '+y(a)+' Q '+((x(a)+x(b))/2)+' '+Math.max(12,Math.min(y(a),y(b))-48)+' '+x(b)+' '+y(b),fill:'none',stroke:'#f4b7ff','stroke-dasharray':'6 5','stroke-width':2});
-    else add('line',{x1:x(a),y1:y(a),x2:x(b),y2:y(b),stroke:'#ac88e9','stroke-width':2});
+   const plotted=[],groups=new Map();
+   const info=el('p','點選地圖上的編號，或依日期播放票根。');info.setAttribute('role','status');
+   const go=button('開啟票根',()=>{if(selected>=0)detail(plotted[selected].ticket)});go.disabled=true;
+   let selected=-1,frame=0,timer=0,playing=false;
+   const motion=matchMedia('(prefers-reduced-motion: reduce)');
+   const play=button('播放旅程',()=>{
+    if(playing){stop();return}
+    playing=true;play.textContent='停止播放';step(0);
+   });
+   function stop(){playing=false;clearTimeout(timer);cancelAnimationFrame(frame);play.textContent='播放旅程'}
+   function step(i){
+    if(!playing||!svg.isConnected||i>=plotted.length){stop();return}
+    select(i);timer=setTimeout(()=>step(i+1),1300);
    }
-   for(const p of new Map(coords.map(p=>[p.longitude+','+p.latitude,p])).values()){add('circle',{cx:x(p),cy:y(p),r:4,fill:'#f5dcff'});add('text',{x:x(p)+6,y:y(p)-6,fill:'#fff','font-size':12},p.name)}
-   const list=el('ul');
-   const rad=value=>value*Math.PI/180;
-   let total=0;
-   for(const [a,b,kind] of routes){
-    const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
-    const hav=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;
-    const km=6371*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,hav))));
-    total+=km;list.append(el('li',a.name+' → '+b.name+' · '+kind+' · 約 '+Math.round(km)+' 公里'));
+   const marker=add('circle',{r:5,fill:'#fff',stroke:'#351d52','stroke-width':2,visibility:'hidden','pointer-events':'none'});
+   function select(i){
+    cancelAnimationFrame(frame);
+    selected=i;
+    plotted.forEach(({line,pin,ticket},index)=>{
+     pin.setAttribute('aria-pressed',String(index===i));
+     line.setAttribute('opacity',index===i?'1':'.35');
+     entries.get(ticket.id).li.classList.toggle('selected-map-ticket',index===i);
+    });
+    const {line,ticket}=plotted[i];info.textContent=entries.get(ticket.id).label;go.disabled=false;
+    const length=line.getTotalLength();
+    marker.setAttribute('visibility',length?'visible':'hidden');
+    svg.append(marker);
+    if(!length)return;
+    const began=performance.now();
+    const tick=now=>{
+     if(!svg.isConnected)return;
+     const progress=motion.matches?1:Math.min(1,(now-began)/850);
+     const pos=line.getPointAtLength(progress*length);marker.setAttribute('cx',pos.x);marker.setAttribute('cy',pos.y);
+     if(progress<1)frame=requestAnimationFrame(tick);
+    };
+    tick(began);
    }
-   list.prepend(el('li','圖中不重複路線直線距離合計約 '+Math.round(total).toLocaleString()+' 公里'));
-   target.querySelector('.footprint-result')?.remove();const result=el('section',null,'footprint-result');result.append(svg,list,el('p',land?'底圖：Natural Earth（公開領域）':'底圖無法載入，仍顯示站點與路線。','muted'));target.append(result);
+   routes.sort((a,b)=>(a[3].date+(a[3].time||'')).localeCompare(b[3].date+(b[3].time||'')));
+   for(const [a,b,kind,ticket] of routes){
+    const startX=x(a),startY=y(a),endX=x(b),endY=y(b),midX=(startX+endX)/2;
+    const point=startX===endX&&startY===endY,arc=kind==='飛機'&&!point,controlY=Math.max(12,Math.min(startY,endY)-48);
+    const midY=arc?(startY+2*controlY+endY)/4:(startY+endY)/2;
+    const d='M '+startX+' '+startY+(arc?' Q '+midX+' '+controlY+' '+endX+' '+endY:' L '+endX+' '+endY);
+    const line=add('path',{d,fill:'none',stroke:arc?'#f4b7ff':'#ac88e9','stroke-width':3,opacity:.35,'stroke-dasharray':arc?'6 5':'none'});
+    const key=Math.round(midX/28)+','+Math.round(midY/28),slot=groups.get(key)||0;groups.set(key,slot+1);
+    const radius=slot?23*Math.ceil(Math.sqrt(slot)/2):0,angle=slot*2.39996;
+    const px=Math.max(16,Math.min(624,midX+radius*Math.cos(angle))),py=Math.max(16,Math.min(314,midY+radius*Math.sin(angle)));
+    const i=plotted.length;
+    const pin=add('g',{role:'button',tabindex:0,'aria-label':entries.get(ticket.id).label,'aria-pressed':'false',class:'map-ticket-pin',transform:'translate('+px+' '+py+')'});
+    const dot=add('circle',{r:13});const badge=add('text',{'text-anchor':'middle',y:4,'font-size':10},String(i+1));pin.append(dot,badge);
+    pin.addEventListener('click',()=>{stop();select(i)});
+    pin.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();stop();select(i)}});
+    const locate=button('在地圖選取 #'+(i+1),()=>{stop();select(i);pin.focus({preventScroll:true})});locate.className='map-locate';entries.get(ticket.id).li.querySelector('.map-locate')?.remove();entries.get(ticket.id).li.append(locate);
+    plotted.push({line,pin,ticket});
+   }
+   for(const item of plotted)svg.append(item.pin);
+   const controls=el('div',null,'actions');controls.append(play,go);
+   result.append(svg,controls,info,el('p',land?'底圖：Natural Earth（公開領域）':'底圖無法載入，仍顯示票根定位。','muted'));
   }catch(error){status.textContent=error.message||'查詢失敗。'}
   finally{action.disabled=false}
  });
- target.append(action,status);
+ status.setAttribute('role','status');target.append(action,status,result,ticketList);
 }
 function render(){
  if(!$('calendarMain').hidden){calendar($('calendarMain'));return}
@@ -1255,7 +1316,7 @@ body[data-light-background=true] .ticket:not([data-kind=飛機])::after{backgrou
  #types{scrollbar-width:none}
  #types::-webkit-scrollbar{display:none}
 }
-</style></html>
+</style><style>.map-ticket-pin{cursor:pointer}.map-ticket-pin circle{fill:#49346d;stroke:#e9d4ff;stroke-width:1.5}.map-ticket-pin text{fill:#fff;pointer-events:none;font-weight:bold}.map-ticket-pin:focus-visible circle,.map-ticket-pin[aria-pressed=true] circle{fill:#782da0;stroke:#fff;stroke-width:3}.map-ticket-list{padding-inline-start:0;list-style:none}.map-ticket-list li{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.5rem;border-inline-start:3px solid transparent}.map-ticket-list li.selected-map-ticket{border-color:#ba83ef}.map-ticket-list li button{text-align:start;max-width:100%;overflow-wrap:anywhere}</style></html>
 <style>.region-heading{display:flex;align-items:baseline;gap:.65rem}.region-count{font-size:.8rem;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}</style>
 <style>
  :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--theme-ink,currentColor);outline-offset:3px}
