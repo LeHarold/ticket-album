@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15141b">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
@@ -338,10 +338,10 @@ function card(t,interactive=true){
  if(eventKinds.has(t.kind)||t.title)route.append(el('span',ticketTitle(t)));
  else route.append(el('span',t.from||'待補起站'),el('i','→'),el('span',t.to||'待補迄站'));
  foot.append(el('span',[t.date,t.time,t.venue,t.seat,t.quantity>1?t.quantity+' 張':''].filter(Boolean).join('　')));
- if(dollars(t))foot.append(el('span',dollars(t)));
+ if(dollars(t))foot.append(el('span',dollars(t),'ticket-price'));
  if(t.kind==='捷運')b.append(el('span','捷運','token'));
  b.append(top,route,foot);
- if(t.stampData?.label){const stamp=el('span',t.stampData.label+' · '+t.date,'souvenir-stamp');stamp.dataset.shape=t.stampData.shape;stamp.style.setProperty('--stamp-x',Math.max(0,Math.min(100,Number(t.stampData.x??85)))+'%');stamp.style.setProperty('--stamp-y',Math.max(0,Math.min(100,Number(t.stampData.y??80)))+'%');if(t.stampData.image){const img=el('img');img.src=t.stampData.image;img.alt='';stamp.prepend(img)}b.append(stamp)}
+ if(t.stampData?.label){const stamp=el('span',[...t.stampData.label].slice(0,10).join('')+([...t.stampData.label].length>10?'…':'')+' · '+t.date,'souvenir-stamp');stamp.dataset.shape=t.stampData.shape;stamp.style.setProperty('--stamp-x',Math.max(0,Math.min(100,Number(t.stampData.x??85)))+'%');stamp.style.setProperty('--stamp-y',Math.max(0,Math.min(100,Number(t.stampData.y??80)))+'%');if(t.stampData.image){const img=el('img');img.src=t.stampData.image;img.alt='';stamp.prepend(img)}b.append(stamp)}
  if(t.kind==='飛機'&&t.code)b.append(el('span',t.code,'boarding-stub'));
  if(t.id<=5)b.append(el('span','Sample · 示範票根','ticket-caption'));
  if(t.caption)b.append(el('span',t.caption,'ticket-caption'));
@@ -351,7 +351,8 @@ function card(t,interactive=true){
 function ticketMemory(t){
  const box=el('section',null,'memory-ticket'),front=el('div'),back=el('div',null,'memory-back');
  front.append(card(t,false));back.hidden=true;back.append(el('h3','票根背面'),el('p',t.note||'還沒有旅途筆記。'));
- for(const item of (t.attachments||[]).filter(a=>a.type.startsWith('image/')).slice(0,3)){const img=el('img');img.src=item.url;img.alt=item.name||'旅途照片';back.append(img)}
+ for(const item of (t.attachments||[]).filter(a=>a.type.startsWith('image/')).slice(0,2)){const img=el('img');img.src=item.url;img.alt=item.name||'旅途照片';back.append(img)}
+ if(t.tags)back.append(el('p',t.tags,'memory-tags'));
  const flip=button('翻到背面',()=>{
   front.hidden=!front.hidden;back.hidden=!back.hidden;flip.textContent=back.hidden?'翻到背面':'翻回票面';flip.setAttribute('aria-pressed',String(!back.hidden));
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)(back.hidden?front:back).animate([{transform:'perspective(700px) rotateY(-65deg)',opacity:.25},{transform:'none',opacity:1}],{duration:260});
@@ -390,7 +391,7 @@ function stampStudio(t){
 }
 function detail(t){
  const body=openAlbumDialog(ticketTitle(t));
- body.append(ticketMemory(t));
+ let memory=ticketMemory(t);body.append(memory);
  if(t.status)body.append(el('p',t.status,'muted'));
  const tools=el('div',null,'editor-actions');
  tools.append(button('編輯票根',()=>editor('',t,t)),button('複製票根',()=>duplicateTicket(t)),button('紀念章',()=>stampStudio(t)),button('匯出／分享',()=>poster([t],'')),dangerButton('移到垃圾桶',()=>ticketTrashChange(t.id,true)));
@@ -415,7 +416,7 @@ function detail(t){
   const latest=read('album-preview-tickets',tickets);
   const next=latest.map(ticket=>ticket.id===t.id?{...ticket,note:note.value,attachments:items}:ticket);
   if(!latest.some(ticket=>ticket.id===t.id)){saved.textContent='這張票根已不存在，請關閉後重試。';return}
-  try{persistTickets(next);saved.textContent='已儲存於此裝置。雲端進度請查看同步狀態。'}
+  try{persistTickets(next);const updated=next.find(ticket=>ticket.id===t.id);const fresh=ticketMemory(updated);if(memory.querySelector('[aria-pressed=true]'))fresh.querySelector('[aria-pressed]').click();memory.replaceWith(fresh);memory=fresh;saved.textContent='已儲存於此裝置。雲端進度請查看同步狀態。'}
   catch{saved.textContent='無法儲存。請移除部分附件後重試。'}
  });
  attachment.onchange=async()=>{
@@ -576,10 +577,16 @@ function tripReceipt(name){
  const pages=Array.from({length:Math.ceil(rows.length/70)},(_,i)=>rows.slice(i*70,(i+1)*70));
  if(!pages.length){body.append(el('p','此旅程沒有可匯出的票根。'));return}
  function draw(index){
-  const page=pages[Number(index)],canvas=el('canvas');canvas.width=720;canvas.height=160+page.length*72;
+  const page=pages[Number(index)],canvas=el('canvas');canvas.width=720;canvas.height=235+page.length*72;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#f8edcf';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#322a24';
   ctx.font='bold 32px monospace';ctx.fillText(name,30,52,660);ctx.font='18px monospace';ctx.fillText('TICKET ALBUM · '+page.length+' RECORDS',30,90,660);
-  for(const [i,t] of page.entries()){const y=135+i*72;ctx.fillText(t.date+'  '+transportLabel(t),30,y,660);ctx.font='bold 23px system-ui';ctx.fillText(ticketTitle(t),30,y+31,660);ctx.font='18px monospace'}
+  for(const [i,t] of page.entries()){const y=135+i*72;ctx.fillText([t.date,t.time,transportLabel(t),dollars(t)].filter(Boolean).join('  '),30,y,660);ctx.font='bold 23px system-ui';ctx.fillText(ticketTitle(t),30,y+31,660);ctx.font='18px monospace'}
+  const totals=new Map();
+  for(const t of page)if(dollars(t)){const key=t.currency||'TWD';totals.set(key,(totals.get(key)||0)+Number(t.amount))}
+  const bottom=135+page.length*72;
+  ctx.fillText('本頁 '+page.length+' 筆 · '+[...totals].map(([cc,n])=>cc+' '+n.toLocaleString()).join(' · '),30,bottom,660);
+  const pattern=Array.from(name+String(index)).flatMap(ch=>Array.from(ch.codePointAt(0).toString(2),Number));
+  for(let i=0;i<Math.min(pattern.length,135);i++)if(pattern[i])ctx.fillRect(30+i*4,bottom+23,3,28);
   preview.src=canvas.toDataURL('image/png');
  }
  body.append(filter('頁次',pages.map((_,i)=>[String(i),String(i+1)]),'0',draw),preview,button('下載收據 PNG',()=>{const link=el('a');link.href=preview.src;link.download='ticket-album-trip-receipt.png';link.click()}));draw('0');
@@ -630,17 +637,25 @@ function bulkTickets(){
   const lines=[['日期','起站','迄站','交通工具','金額','幣別','標籤','旅程名稱'],...rows.map(t=>[t.date,t.from,t.to,transportLabel(t),t.amount,t.currency,t.tags,t.trip])];
   const url=URL.createObjectURL(new Blob(['\uFEFF',lines.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const link=el('a');link.href=url;link.download='選取票根.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
- }),button('加入標籤',()=>apply('tags')),button('加入旅程',()=>apply('trip')),button('補齊抵達地區',()=>apply('destination')),button('移入垃圾桶',()=>apply('trash')),status);
+ }),button('加入標籤',()=>apply('tags')),button('加入旅程',()=>apply('trip')),button('補齊抵達地區',()=>apply('destination')),dangerButton('移入垃圾桶',()=>apply('trash')),status);
 }
 function albumStats(){
  const body=openAlbumDialog('搭乘統計'),rows=activeTickets().filter(t=>t.id>5),result=el('div');
  const years=[...new Set(rows.map(t=>t.date.slice(0,4)))].sort().reverse();
  function draw(year){
-  const counts=new Map(),cities=new Map(),spending=new Map(),selected=rows.filter(t=>!year||t.date.startsWith(year+'-'));
+  const counts=new Map(),cities=new Map(),spending=new Map(),venues=new Map(),categories=new Map(),selected=rows.filter(t=>!year||t.date.startsWith(year+'-'));
   for(const t of selected){
    const type=transportLabel(t);counts.set(type,(counts.get(type)||0)+1);
    if(t.destination){const city=[t.destinationCountry,t.destination].filter(Boolean).join('／');cities.set(city,(cities.get(city)||0)+1)}
-   if(dollars(t)){const currency=(t.currency||'TWD').toUpperCase();spending.set(currency,(spending.get(currency)||0)+Number(t.amount))}
+   const venue=t.venue||t.to;
+   if(venue)venues.set(venue,(venues.get(venue)||0)+1);
+   if(dollars(t)){
+    const currency=(t.currency||'TWD').toUpperCase(),amount=Number(t.amount);
+    spending.set(currency,(spending.get(currency)||0)+amount);
+    if(!categories.has(currency))categories.set(currency,new Map());
+    const category=eventKinds.has(t.kind)?t.kind:'交通',group=categories.get(currency);
+    group.set(category,(group.get(category)||0)+amount);
+   }
   }
   result.replaceChildren(el('p','共有 '+selected.length+' 筆紀錄'));
   for(const [name,data] of [['交通方式比例',counts],['抵達地排行',cities]]){
@@ -648,6 +663,18 @@ function albumStats(){
    for(const [label,count] of [...data].sort((a,b)=>b[1]-a[1]).slice(0,12)){
     const meter=el('progress');meter.max=selected.length;meter.value=count;meter.setAttribute('aria-label',label);
     const row=el('div');row.append(el('span',label+' · '+count+' 筆（'+Math.round(count/selected.length*100)+'%） '),meter);result.append(row);
+   }
+  }
+  if(venues.size){
+   result.append(el('h3','常去站點／場地 Top 3'));
+   for(const [label,count] of [...venues].sort((a,b)=>b[1]-a[1]).slice(0,3))result.append(el('p',label+' · '+count+' 次'));
+  }
+  for(const [currency,group] of categories){
+   const total=spending.get(currency);if(!(total>0))continue;
+   result.append(el('h3',currency+' 支出分類'));
+   for(const [category,amount] of group){
+    const meter=el('progress');meter.max=total;meter.value=amount;meter.setAttribute('aria-label',currency+' '+category);
+    const row=el('p',category+' '+Math.round(amount/total*100)+'% ');row.append(meter);result.append(row);
    }
   }
   for(const [currency,total] of spending)result.append(el('p','已記錄支出：'+currency+' '+total.toLocaleString()));
@@ -955,7 +982,7 @@ function editor(url,draft={},original=null,draftKey='',afterSave=null,back=null)
  const body=openAlbumDialog(original?'編輯票根':url?'確認票根內容':'新增票根'),form=el('form',null,'ticket-editor'),inputs={},labels={};
  const locationState=structuredClone(draft.locationSource||{});
  if(url){const box=el('div',null,'media'),img=el('img');img.src=url;img.alt='待整理的票券圖片';box.append(img);body.append(box)}
- const fields=[['kind','票種','select'],['transportName','交通工具名稱','text'],['title','票名／片名','text'],['date','日期','date'],['time','時間','time'],['from','起站','text'],['to','迄站','text'],['originCountry','出發國家','text'],['origin','出發地區','text'],['destinationCountry','收藏國家','text'],['destination','收藏地區','text'],['code','車次、班號或來源','text'],['venue','場地','text'],['seat','座位','text'],['amount','金額','number'],['currency','幣別','text'],['trip','旅程名稱','text'],['tags','標籤（以逗號分隔）','text'],['caption','票面短句','text'],['template','票面樣式','select'],['paper','紙色','color'],['ink','印字色','color']];
+ const fields=[['kind','票種','select'],['transportName','交通工具名稱','text'],['title','票名／片名','text'],['date','日期','date'],['time','時間','time'],['from','起站','text'],['to','迄站','text'],['originCountry','出發國家','text'],['origin','出發地區','text'],['destinationCountry','收藏國家','text'],['destination','收藏地區','text'],['code','車次、班號或來源','text'],['venue','場地','text'],['seat','座位','text'],['amount','金額','number'],['currency','幣別','text'],['trip','旅程名稱','text'],['tags','標籤／同行旅伴（如 @小明、#獨旅，以逗號分隔）','text'],['caption','票面短句','text'],['template','票面樣式','select'],['paper','紙色','color'],['ink','印字色','color']];
  for(const [name,title,type] of fields){
   const label=el('label',title+' '),input=el(type==='select'?'select':'input');input.name=name;
   if(type==='select')input.append(...(name==='kind'?[...kinds.map(k=>[k,k]),...customTransportNames().map(k=>['custom:'+k,k])]:Object.entries(ticketStyles).map(([k,v])=>[k,v[0]])).map(([k,title])=>{const option=el('option',title);option.value=k;return option}));
@@ -1193,7 +1220,42 @@ button.ticket .ticket-route span{display:-webkit-box;-webkit-box-orient:vertical
 .calendar-preview .ticket{filter:contrast(1.13)}
 .ticket[data-kind=飛機]::after{content:none}
 .ticket[data-kind=飛機]:has(.boarding-stub){mask-image:radial-gradient(circle 7px at calc(100% - 72px) 100%,transparent 96%,#000 100%)}
-</style><style>.ticket .souvenir-stamp{position:absolute;z-index:1;left:var(--stamp-x);top:var(--stamp-y);margin:0;max-width:34%;transform:translate(-50%,-50%) rotate(-6deg);background:var(--paper,#faf3df);overflow-wrap:anywhere;pointer-events:none}.souvenir-stamp img{width:27px;height:27px;object-fit:contain}.calendar-preview .souvenir-stamp{display:none}</style></html>
+</style><style>.ticket .souvenir-stamp{position:absolute;z-index:1;left:var(--stamp-x);top:var(--stamp-y);margin:0;max-width:34%;transform:translate(-50%,-50%) rotate(-6deg);background:var(--paper,#faf3df);overflow-wrap:anywhere;pointer-events:none}.souvenir-stamp img{width:27px;height:27px;object-fit:contain}.calendar-preview .souvenir-stamp{display:none}</style><style>
+#albumMain .hero{overflow:clip}
+#albumMain .hero::before{inset:0}
+.ticket-foot>.ticket-price{flex:0 0 auto;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ticket-foot>:first-child{min-width:0;overflow-wrap:anywhere}
+.ticket .souvenir-stamp{white-space:normal;max-height:3.2em;overflow:hidden;line-height:1.15}
+#panel{max-height:85vh;max-height:85dvh;color-scheme:dark}
+#panel::backdrop,.site-header{-webkit-backdrop-filter:blur(12px)}
+#panel #body>button,#panel .batch~button{margin:.25rem .5rem .25rem 0}
+#panel input::file-selector-button{background:#483858;color:#fff;border:1px solid #8a7498;border-radius:6px;padding:.4rem}
+#panel input::placeholder{color:#cdbedb}
+#panel .memory-back img{display:inline-block;width:min(42%,190px);margin:8px;transform:rotate(-3deg)}
+#panel .memory-back img:nth-of-type(2){transform:rotate(3deg)}
+#album .timeline button{text-align:start}
+body[data-light-background=true] #panel,
+body[data-light-background=true] #panel :is(.dialog-heading,.export-actions){background:#faf6fc;color:#261e30;color-scheme:light}
+body[data-light-background=true] #panel :is(input:not([type=color]),select,textarea,button:not(.ticket)){background:#efe7f5;color:#261e30}
+body[data-light-background=true] #panel :is(.muted,a){color:#523a69}
+body[data-light-background=true] #panel button.danger{color:#8d1e37;border-color:#8d1e37}
+body[data-light-background=true] .ticket:not([data-kind=飛機])::after{background:radial-gradient(circle at left center,var(--album-background,#faf6fc) 5px,transparent 6px),radial-gradient(circle at right center,var(--album-background,#faf6fc) 5px,transparent 6px)}
+@media (max-width:600px),(pointer:coarse){
+ input:not([type=color]),select,textarea,.calendar-navigation select{font-size:16px}
+ #panel>.dialog-heading #closePanel,.calendar-navigation button,#addBtn,#syncIndicator,#types button,.mobile-album-nav button{min-height:44px}
+ #panel>.dialog-heading #closePanel,.calendar-navigation button{min-width:44px}
+}
+@media(max-width:600px){
+ body{padding-bottom:calc(65px + env(safe-area-inset-bottom));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ .site-header{padding-top:calc(11px + env(safe-area-inset-top))}
+ .mobile-album-nav{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+ #albumMain .hero #regions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #regions label{display:grid;min-width:0;margin:0}
+ #regions select{width:100%;min-width:0}
+ #types{scrollbar-width:none}
+ #types::-webkit-scrollbar{display:none}
+}
+</style></html>
 <style>.region-heading{display:flex;align-items:baseline;gap:.65rem}.region-count{font-size:.8rem;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}</style>
 <style>
  :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--theme-ink,currentColor);outline-offset:3px}
