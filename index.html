@@ -283,8 +283,15 @@ function renderFootprint(target,rows){
     const [vx,vy,w,height]=view,newWidth=Math.max(10,Math.min(640,w*factor)),newHeight=newWidth*330/640;
     setView([vx+(w-newWidth)/2,vy+(height-newHeight)/2,newWidth,newHeight]);
    }
-   const plotted=[],groups=new Map();
-   const info=el('p','點選地圖上的編號，或依日期播放票根。');info.setAttribute('role','status');
+   const plotted=[],groups=new Map(),frequencies=new Map(),routeSlots=new Map(),endpoints=new Map();
+   const pointKey=p=>p.latitude+','+p.longitude;
+   const routeKey=(a,b)=>[pointKey(a),pointKey(b)].sort().join('|');
+   const palette=['#6117a8','#00627d','#a03300','#006644','#a11955','#3f4aa9','#815400','#9e2633'];
+   for(const [a,b] of routes)if(pointKey(a)!==pointKey(b)){
+    const key=routeKey(a,b);frequencies.set(key,(frequencies.get(key)||0)+1);
+   }
+   const colors=new Map([...frequencies.keys()].sort().map((key,i)=>[key,palette[i%palette.length]]));
+   const info=el('p','圓點是站點，彩色虛線是行程。往返同一組站點的票越多，線越粗。點選編號可看行進箭頭，也可按日期播放。');info.setAttribute('role','status');
    const go=button('開啟票根',()=>{if(selected>=0)detail(plotted[selected].ticket)});go.disabled=true;
    let selected=-1,frame=0,timer=0,playing=false;
    const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -297,16 +304,17 @@ function renderFootprint(target,rows){
     if(!playing||!svg.isConnected||i>=plotted.length){stop();return}
     select(i);timer=setTimeout(()=>step(i+1),1300);
    }
-   const marker=add('circle',{r:5,fill:'#fff',stroke:'#351d52','stroke-width':2,visibility:'hidden','pointer-events':'none'});
+   const marker=add('path',{d:'M 10 0 L -7 -6 L -4 0 L -7 6 Z',fill:'#351d52',stroke:'#fff','stroke-width':2,visibility:'hidden','pointer-events':'none'});
    function select(i){
     cancelAnimationFrame(frame);
     selected=i;
     plotted.forEach(({line,pin,ticket},index)=>{
      pin.setAttribute('aria-pressed',String(index===i));
-     line.setAttribute('opacity',index===i?'1':'.35');
+     line.setAttribute('opacity',index===i?'1':'.68');
      entries.get(ticket.id).li.classList.toggle('selected-map-ticket',index===i);
     });
-    const {line,ticket}=plotted[i];info.textContent=entries.get(ticket.id).label;go.disabled=false;
+    const {line,ticket,count,color}=plotted[i];info.textContent=entries.get(ticket.id).label+(count?' · 這組站點共 '+count+' 筆往返票根':' · 單點定位');go.disabled=false;
+    marker.setAttribute('fill',color);
     const length=line.getTotalLength();
     marker.setAttribute('visibility',length?'visible':'hidden');
     svg.append(marker);
@@ -315,7 +323,10 @@ function renderFootprint(target,rows){
     const tick=now=>{
      if(!svg.isConnected)return;
      const progress=motion.matches?1:Math.min(1,(now-began)/850);
-     const pos=line.getPointAtLength(progress*length);marker.setAttribute('cx',pos.x);marker.setAttribute('cy',pos.y);
+     const distance=progress*length,pos=line.getPointAtLength(distance);
+     const before=line.getPointAtLength(Math.max(0,distance-1)),after=line.getPointAtLength(Math.min(length,distance+1));
+     const angle=Math.atan2(after.y-before.y,after.x-before.x)*180/Math.PI;
+     marker.setAttribute('transform','translate('+pos.x+' '+pos.y+') rotate('+angle+')');
      if(progress<1)frame=requestAnimationFrame(tick);
     };
     tick(began);
@@ -323,10 +334,17 @@ function renderFootprint(target,rows){
    routes.sort((a,b)=>(a[3].date+(a[3].time||'')).localeCompare(b[3].date+(b[3].time||'')));
    for(const [a,b,kind,ticket] of routes){
     const startX=x(a),startY=y(a),endX=x(b),endY=y(b),midX=(startX+endX)/2;
-    const point=startX===endX&&startY===endY,arc=kind==='飛機'&&!point,controlY=Math.max(12,Math.min(startY,endY)-48);
-    const midY=arc?(startY+2*controlY+endY)/4:(startY+endY)/2;
-    const d='M '+startX+' '+startY+(arc?' Q '+midX+' '+controlY+' '+endX+' '+endY:' L '+endX+' '+endY);
-    const line=add('path',{d,fill:'none',stroke:arc?'#f4b7ff':'#ac88e9','stroke-width':3,opacity:.35,'stroke-dasharray':arc?'6 5':'none'});
+    const point=pointKey(a)===pointKey(b),pair=routeKey(a,b),count=point?0:frequencies.get(pair);
+    const color=colors.get(pair)||palette[0],slotOnRoute=routeSlots.get(pair)||0;routeSlots.set(pair,slotOnRoute+1);
+    const distance=Math.hypot(endX-startX,endY-startY)||1,orientation=pointKey(a)<pointKey(b)?1:-1;
+    const spread=slotOnRoute===0?0:(slotOnRoute%2?1:-1)*Math.min(44,Math.ceil(slotOnRoute/2)*10);
+    const bendX=midX+orientation*(startY-endY)/distance*spread;
+    const bendY=(startY+endY)/2+orientation*(endX-startX)/distance*spread-(kind==='飛機'&&!point?40:0);
+    const midY=(startY+2*bendY+endY)/4;
+    const d='M '+startX+' '+startY+(point?'':' Q '+bendX+' '+bendY+' '+endX+' '+endY);
+    const width=2+Math.min(7,Math.log2(Math.max(1,count))*1.6);
+    const line=add('path',{d,fill:'none',stroke:color,'stroke-width':width,opacity:.75,'stroke-linecap':'round','stroke-dasharray':'3 7','vector-effect':'non-scaling-stroke','pointer-events':'none'});
+    for(const p of [a,b])endpoints.set(pointKey(p),p);
     const key=Math.round(midX/28)+','+Math.round(midY/28),slot=groups.get(key)||0;groups.set(key,slot+1);
     const radius=slot?23*Math.ceil(Math.sqrt(slot)/2):0,angle=slot*2.39996;
     const px=Math.max(16,Math.min(624,midX+radius*Math.cos(angle))),py=Math.max(16,Math.min(314,midY+radius*Math.sin(angle)));
@@ -336,7 +354,12 @@ function renderFootprint(target,rows){
     pin.addEventListener('click',()=>{stop();select(i)});
     pin.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();stop();select(i)}});
     const locate=button('在地圖選取 #'+(i+1),()=>{stop();select(i);pin.focus({preventScroll:true})});locate.className='map-locate';entries.get(ticket.id).li.querySelector('.map-locate')?.remove();entries.get(ticket.id).li.append(locate);
-    plotted.push({line,pin,ticket});
+    plotted.push({line,pin,ticket,count,color});
+   }
+   for(const p of endpoints.values()){
+    const point=add('circle',{cx:x(p),cy:y(p),r:4.8,fill:'#281936',stroke:'#fff','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+    const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=p.name;point.append(title);
+    add('text',{x:x(p)+8,y:y(p)-7,fill:'#251832',stroke:'#fff','stroke-width':2.5,'paint-order':'stroke','font-size':12,'pointer-events':'none'},p.name);
    }
    for(const item of plotted)svg.append(item.pin);
    const controls=el('div',null,'actions');controls.append(play,go,button('放大地圖',()=>zoom(.6)),button('縮小地圖',()=>zoom(1/.6)),button('顯示全部',()=>setView([0,0,640,330])));
