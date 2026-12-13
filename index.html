@@ -237,8 +237,11 @@ function renderFootprint(target,rows){
     if(!lookups.has(key))lookups.set(key,(async()=>{
      const iata=t.kind==='飛機'?name.trim().match(/^([A-Z]{3})(?:\s|$)/i)?.[1]?.toUpperCase():'';
      const aliases={TPE:'Taiwan Taoyuan International Airport',KIX:'Kansai International Airport'};
-     const airport=aliases[iata],query=airport||name;
-     const norm=v=>normalizePlaceName(v).replace(/(?:府|都|県|縣|市)$/,'');
+     const airport=aliases[iata];
+     const cityQuery=country==='日本'&&normCity(name)==='神戸'?'神戸市':name;
+     const query=airport||cityQuery;
+     function normCity(value){return normalizePlaceName(value).replaceAll('戶','戸').replace(/市$/,'')}
+     const norm=v=>normalizePlaceName(v).replaceAll('戶','戸').replace(/(?:府|都|県|縣|市)$/,'');
      const countryCode=({'臺灣':'TW','日本':'JP'})[country]||({TPE:'TW',KIX:'JP'})[iata]||'';
      const candidates=(await searchStationPlace(query,t.kind,{countryCode})).filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&(!country||norm(p.country)===norm(country)));
      const exact=candidates.filter(p=>norm(p.name)===norm(name)||norm(p.name)===norm(query));
