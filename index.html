@@ -218,7 +218,6 @@ function applyNavLanguage(){
  const heading=document.querySelector('.hero h1');heading.textContent=navText('我的票根','My Tickets');heading.lang=englishNav()?'en':'zh-Hant';
  const search=$('ticketSearch');search.placeholder=navText('搜尋車站、路線、旅程或標籤','Search stations, routes, trips or tags');search.setAttribute('aria-label',search.placeholder);search.lang=englishNav()?'en':'zh-Hant';
 }
-let footprintBasemap;
 function renderFootprint(target,rows){
  const ticketList=el('ul',null,'map-ticket-list'),result=el('section',null,'footprint-result');
  const entries=new Map();
@@ -227,7 +226,7 @@ function renderFootprint(target,rows){
   const open=button(label,()=>detail(ticket)),state=el('small','尚未定位');
   li.append(open,state);ticketList.append(li);entries.set(ticket.id,{li,state,label});
  }
- const status=el('p','查詢會將站名傳給 Photon。只繪出有明確座標的路線。');
+ const status=el('p','正在準備地圖。站名會傳送給 Photon 以取得座標。');
  const action=button('繪製路線',async()=>{
   for(const old of ticketList.querySelectorAll('.map-locate'))old.remove();
   result.replaceChildren();action.disabled=true;const routes=[],lookups=new Map();
@@ -257,24 +256,32 @@ function renderFootprint(target,rows){
    status.textContent='地圖已定位 '+routes.length+'／'+rows.length+' 張票根。尚未定位的票根仍可從清單開啟。';
    result.replaceChildren();
    if(!routes.length)return;
-   const coords=routes.flatMap(([a,b])=>[a,b]),x0=Math.min(...coords.map(p=>p.longitude)),y0=Math.min(...coords.map(p=>p.latitude));
-   const dx=Math.max(.1,Math.max(...coords.map(p=>p.longitude))-x0),dy=Math.max(.1,Math.max(...coords.map(p=>p.latitude))-y0);
+   const worldX=lng=>(lng+180)/360;
+   const worldY=lat=>(1-Math.asinh(Math.tan(Math.max(-85.0511,Math.min(85.0511,lat))*Math.PI/180))/Math.PI)/2;
+   const coords=routes.flatMap(([a,b])=>[a,b]),xs=coords.map(p=>worldX(p.longitude)),ys=coords.map(p=>worldY(p.latitude));
+   const midX=(Math.min(...xs)+Math.max(...xs))/2,midY=(Math.min(...ys)+Math.max(...ys))/2;
+   const scale=Math.min(256*2**14,520/Math.max(.000001,Math.max(...xs)-Math.min(...xs)),230/Math.max(.000001,Math.max(...ys)-Math.min(...ys)));
+   const left=midX-320/scale,top=midY-165/scale;
+   const x=p=>(worldX(p.longitude)-left)*scale,y=p=>(worldY(p.latitude)-top)*scale;
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 640 330');svg.setAttribute('role','group');svg.setAttribute('aria-label','起迄站足跡圖');svg.style.cssText='width:100%;max-height:440px;background:#211b2b;border-radius:12px;color:#fff';
    function add(tag,attrs,label){const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;svg.append(n);return n}
-   const x=p=>55+(p.longitude-x0)/dx*520,y=p=>280-(p.latitude-y0)/dy*230;
-   const mapUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
-   footprintBasemap||=fetch(mapUrl,{referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error('Map unavailable');return r.json()}).catch(()=>{footprintBasemap=null;return null});
-   const land=await footprintBasemap;if(!action.isConnected)return;
-   svg.style.background='#222d43';svg.style.overflow='hidden';
-   for(const feature of land?.features||[]){
-    const geometry=feature.geometry;
-    const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];
-    for(const polygon of polygons){
-     const points=polygon[0]||[];
-     if(!points.length||Math.min(...points.map(p=>p[0]))>x0+dx*1.3||Math.max(...points.map(p=>p[0]))<x0-dx*.3||Math.min(...points.map(p=>p[1]))>y0+dy*1.3||Math.max(...points.map(p=>p[1]))<y0-dy*.3)continue;
-     const path=polygon.map(ring=>ring.map(([longitude,latitude],i)=>(i?'L':'M')+x({longitude})+','+y({latitude})).join(' ')+' Z').join(' ');
-     add('path',{d:path,fill:'#38455b',stroke:'#687892','stroke-width':.65,'fill-rule':'evenodd'});
+   const tiles=add('g',{'aria-hidden':'true','pointer-events':'none'});
+   let view=[0,0,640,330];
+   function drawTiles(){
+    const [vx,vy,w,height]=view;
+    const z=Math.max(0,Math.min(18,Math.ceil(Math.log2(scale*640/w/256)))),n=2**z;
+    const x0=Math.floor((left+vx/scale)*n),x1=Math.floor((left+(vx+w)/scale)*n);
+    const y0=Math.max(0,Math.floor((top+vy/scale)*n)),y1=Math.min(n-1,Math.floor((top+(vy+height)/scale)*n));
+    tiles.replaceChildren();
+    for(let col=x0;col<=x1;col++)for(let row=y0;row<=y1;row++){
+     const tile=add('image',{x:(col/n-left)*scale,y:(row/n-top)*scale,width:scale/n,height:scale/n,href:'https://tile.openstreetmap.org/'+z+'/'+((col%n+n)%n)+'/'+row+'.png'});
+     tiles.append(tile);
     }
+   }
+   function setView(next){view=next;svg.setAttribute('viewBox',view.join(' '));drawTiles()}
+   function zoom(factor){
+    const [vx,vy,w,height]=view,newWidth=Math.max(10,Math.min(640,w*factor)),newHeight=newWidth*330/640;
+    setView([vx+(w-newWidth)/2,vy+(height-newHeight)/2,newWidth,newHeight]);
    }
    const plotted=[],groups=new Map();
    const info=el('p','點選地圖上的編號，或依日期播放票根。');info.setAttribute('role','status');
@@ -332,12 +339,13 @@ function renderFootprint(target,rows){
     plotted.push({line,pin,ticket});
    }
    for(const item of plotted)svg.append(item.pin);
-   const controls=el('div',null,'actions');controls.append(play,go);
-   result.append(svg,controls,info,el('p',land?'底圖：Natural Earth（公開領域）':'底圖無法載入，仍顯示票根定位。','muted'));
+   const controls=el('div',null,'actions');controls.append(play,go,button('放大地圖',()=>zoom(.6)),button('縮小地圖',()=>zoom(1/.6)),button('顯示全部',()=>setView([0,0,640,330])));
+   const attribution=el('a','© OpenStreetMap contributors');attribution.href='https://www.openstreetmap.org/copyright';attribution.target='_blank';attribution.rel='noopener';
+   result.append(svg,attribution,controls,info);drawTiles();
   }catch(error){status.textContent=error.message||'查詢失敗。'}
   finally{action.disabled=false}
  });
- status.setAttribute('role','status');target.append(action,status,result,ticketList);
+ status.setAttribute('role','status');action.textContent='重新繪製';target.append(action,status,result,ticketList);action.click();
 }
 function render(){
  if(!$('calendarMain').hidden){calendar($('calendarMain'));return}
