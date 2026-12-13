@@ -235,8 +235,23 @@ function renderFootprint(target,rows){
     if(!name)return Promise.resolve(null);
     const country=t[side+'Country'],district=t[side],key=JSON.stringify([name,t.kind,country,district]);
     if(!lookups.has(key))lookups.set(key,(async()=>{
-     const candidates=(await searchStationPlace(name,t.kind)).filter(p=>normalizePlaceName(p.name)===normalizePlaceName(name)&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
-     const matching=candidates.filter(p=>(!country||normalizePlaceName(p.country)===normalizePlaceName(country))&&(!district||normalizePlaceName(p.region)===normalizePlaceName(district)));
+     const iata=t.kind==='飛機'?name.trim().match(/^([A-Z]{3})(?:\s|$)/i)?.[1]?.toUpperCase():'';
+     const aliases={TPE:'Taiwan Taoyuan International Airport',KIX:'Kansai International Airport'};
+     const airport=aliases[iata],query=airport||name;
+     const norm=v=>normalizePlaceName(v).replace(/(?:府|都|県|縣|市)$/,'');
+     const countryCode=({'臺灣':'TW','日本':'JP'})[country]||({TPE:'TW',KIX:'JP'})[iata]||'';
+     const candidates=(await searchStationPlace(query,t.kind,{countryCode})).filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&(!country||norm(p.country)===norm(country)));
+     const exact=candidates.filter(p=>norm(p.name)===norm(name)||norm(p.name)===norm(query));
+     let matching=airport?candidates.filter(p=>p.type==='aerodrome'):exact;
+     if(airport){
+      const named=matching.filter(p=>norm(p.name)===norm(query)||norm(p.name).includes(iata==='TPE'?'桃園':'関西')||norm(p.name).includes('關西'));
+      if(named.length)matching=named;
+     }else{
+      const regional=matching.filter(p=>!district||norm(p.region)===norm(district));
+      if(regional.length)matching=regional;
+      const cities=matching.filter(p=>p.category==='place'&&['city','town','village'].includes(p.type));
+      if(cities.length)matching=cities;
+     }
      const coords=new Set(matching.map(p=>p.latitude+','+p.longitude));
      return coords.size===1?matching[0]:null;
     })().catch(()=>null));
@@ -364,7 +379,7 @@ function renderFootprint(target,rows){
    for(const item of plotted)svg.append(item.pin);
    const controls=el('div',null,'actions');controls.append(play,go,button('放大地圖',()=>zoom(.6)),button('縮小地圖',()=>zoom(1/.6)),button('顯示全部',()=>setView([0,0,640,330])));
    const attribution=el('a','© OpenStreetMap contributors');attribution.href='https://www.openstreetmap.org/copyright';attribution.target='_blank';attribution.rel='noopener';
-   result.append(svg,attribution,controls,info);drawTiles();
+   result.append(svg,attribution,controls,info);drawTiles();select(0);
   }catch(error){status.textContent=error.message||'查詢失敗。'}
   finally{action.disabled=false}
  });
